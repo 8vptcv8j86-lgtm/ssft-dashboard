@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import ScreenPanel from './ScreenPanel'
 
-type TabId = 'dashboard' | 'manifests' | 'vessels'
+type TabId = 'dashboard' | 'screen' | 'manifests' | 'vessels'
 type ReviewStatus = 'Clear' | 'Needs review' | 'Blocked'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'screen', label: 'Screen' },
   { id: 'manifests', label: 'Manifests' },
   { id: 'vessels', label: 'Vessels' },
 ]
@@ -364,8 +366,8 @@ export default function Dashboard() {
       </header>
 
       <div className="bg-amber-100 text-amber-900 text-xs font-medium text-center py-2 px-4 leading-relaxed">
-        DEMO DATA. Not connected to the live API. Prospect rows are target segments, not signed
-        customers.
+        Sample dashboard data. Live screening uses official OFAC and Trade.gov lists. Prospect rows
+        are target segments, not signed customers.
       </div>
 
       <main className="px-4 py-5 max-w-lg mx-auto pb-10">
@@ -375,6 +377,7 @@ export default function Dashboard() {
             <OfferAndDisclaimer />
           </div>
         )}
+        {tab === 'screen' && <ScreenPanel />}
         {tab === 'manifests' && <ManifestsTab />}
         {tab === 'vessels' && <VesselsTab />}
         <ContactsFooter />
