@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { parseManifestText } from '../lib/parseManifest.ts'
+import { parseManifestText } from '../lib/parseManifest.js'
 
 describe('manifest parsing', () => {
   it('reads a JSON manifest', () => {

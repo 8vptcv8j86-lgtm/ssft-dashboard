@@ -1,5 +1,5 @@
-import { parseManifestText } from '../lib/parseManifest'
-import { screenManifest } from '../lib/screen'
+import { parseManifestText } from '../lib/parseManifest.js'
+import { screenManifest } from '../lib/screen.js'
 import type { ManifestInput } from '../lib/types'
 
 type Req = {

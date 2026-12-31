@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildExactIndex, matchName } from '../lib/match.ts'
-import { normalizeName } from '../lib/normalize.ts'
-import type { ListEntry } from '../lib/types.ts'
+import { buildExactIndex, matchName } from '../lib/match.js'
+import { normalizeName } from '../lib/normalize.js'
 
-function entry(name: string, aliases: string[] = []): ListEntry {
+function entry(name: string, aliases: string[] = []) {
   return {
     name,
     normalized: normalizeName(name),

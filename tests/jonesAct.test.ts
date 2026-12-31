@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { classifyPort, evaluateJonesAct } from '../lib/jonesAct.ts'
+import { classifyPort, evaluateJonesAct } from '../lib/jonesAct.js'
 
 describe('Jones Act routing', () => {
   it('classifies Miami, San Juan, and St. Croix correctly', () => {

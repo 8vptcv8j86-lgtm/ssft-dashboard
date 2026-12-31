@@ -39,14 +39,3 @@ export type ScreeningReport = {
   lists: ListSourceInfo[]
   lines: ScreeningLine[]
 }
-
-export type ListEntry = {
-  name: string
-  normalized: string
-  aliases: string[]
-  normalizedAliases: string[]
-  source: string
-  listId: string
-  program?: string
-  entryType?: string
-}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { SAMPLE_MANIFESTS } from '../lib/samples'
+import { SAMPLE_MANIFESTS } from '../lib/samples.js'
 import type { ListSourceInfo, ReviewStatus, ScreeningReport } from '../lib/types'
 
 function StatusPill({ status }: { status: ReviewStatus | string }) {

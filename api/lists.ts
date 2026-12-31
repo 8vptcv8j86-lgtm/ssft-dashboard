@@ -1,4 +1,4 @@
-import { getLists } from '../lib/lists'
+import { getLists } from '../lib/lists.js'
 
 type Req = { method?: string; query?: { refresh?: string } }
 type Res = {
