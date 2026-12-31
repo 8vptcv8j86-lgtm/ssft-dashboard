@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 :root {
-  --navy: #12243f;
-  --navy-deep: #0c1a30;
+  --navy: #183058;
+  --navy-deep: #12243f;
   --gold: #f0b840;
   --teal: #50b0c8;
   --page: #f3f5f8;
@@ -56,15 +56,15 @@ button, textarea, input { font: inherit; }
 }
 
 .logo-mark {
-  width: 42px;
-  height: 46px;
+  width: 48px;
+  height: 52px;
   flex: 0 0 auto;
   object-fit: contain;
 }
 
 .brand-text { line-height: 1.05; }
-.brand-text strong { display: block; color: white; font-size: 15px; letter-spacing: -0.02em; }
-.brand-text span { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; }
+.brand-text strong { display: block; color: white; font-size: 16px; letter-spacing: -0.02em; }
+.brand-text span { font-size: 13px; font-weight: 800; letter-spacing: 0.08em; }
 .brand-text em { color: var(--teal); font-style: normal; }
 .brand-text b { color: var(--gold); font-weight: 800; }
 .brand-text small { display: block; margin-top: 2px; color: #d6deea; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -441,7 +441,7 @@ button, textarea, input { font: inherit; }
   .desktop-nav, .desktop-only { display: none; }
   .phone-only, .phone-dash, .bottom-nav { display: grid; }
   .topbar { min-height: 62px; padding: 6px 14px; }
-  .logo-mark { width: 36px; height: 40px; }
+  .logo-mark { width: 40px; height: 44px; }
   .brand-text small { display: none; }
   .page { width: calc(100% - 20px); margin-top: 8px; }
   .page-head { margin-bottom: 8px; }
