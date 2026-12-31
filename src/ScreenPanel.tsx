@@ -2,10 +2,76 @@ import { useState } from 'react'
 import { SAMPLE_MANIFESTS } from '../lib/samples.js'
 import type { ListSourceInfo, ReviewStatus, ScreeningReport } from '../lib/types'
 
+type ContactFields = {
+  shipperPhone: string
+  shipperEmail: string
+  shipperAddress: string
+  consigneePhone: string
+  consigneeEmail: string
+  consigneeAddress: string
+  notifyPartyPhone: string
+  notifyPartyEmail: string
+  notifyPartyAddress: string
+}
+
+const EMPTY_CONTACTS: ContactFields = {
+  shipperPhone: '',
+  shipperEmail: '',
+  shipperAddress: '',
+  consigneePhone: '',
+  consigneeEmail: '',
+  consigneeAddress: '',
+  notifyPartyPhone: '',
+  notifyPartyEmail: '',
+  notifyPartyAddress: '',
+}
+
+const PARTY_CONTACT_GROUPS: {
+  label: string
+  phoneKey: keyof ContactFields
+  emailKey: keyof ContactFields
+  addressKey: keyof ContactFields
+}[] = [
+  { label: 'Shipper', phoneKey: 'shipperPhone', emailKey: 'shipperEmail', addressKey: 'shipperAddress' },
+  { label: 'Consignee', phoneKey: 'consigneePhone', emailKey: 'consigneeEmail', addressKey: 'consigneeAddress' },
+  { label: 'Notify party', phoneKey: 'notifyPartyPhone', emailKey: 'notifyPartyEmail', addressKey: 'notifyPartyAddress' },
+]
+
 function Pill({ status }: { status: ReviewStatus | string }) {
   const cls =
     status === 'Clear' ? 'pill pill-clear' : status === 'Blocked' ? 'pill pill-block' : 'pill pill-review'
   return <span className={cls}>{status}</span>
+}
+
+function mergeContactsIntoPayload(rawText: string, contacts: ContactFields): string {
+  const active = Object.entries(contacts).filter(([, v]) => v.trim().length > 0)
+  const trimmed = rawText.trim()
+  if (!active.length) return trimmed
+  if (!trimmed) {
+    const clean = SAMPLE_MANIFESTS.find((s) => s.id === 'clean')?.manifest ?? SAMPLE_MANIFESTS[0].manifest
+    const merged: Record<string, unknown> = { ...clean }
+    for (const [k, v] of active) merged[k] = v.trim()
+    return JSON.stringify(merged, null, 2)
+  }
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed)
+      const row = Array.isArray(parsed) ? { ...(parsed[0] || {}) } : { ...parsed }
+      for (const [k, v] of active) row[k] = v.trim()
+      return JSON.stringify(row, null, 2)
+    } catch {
+      return trimmed
+    }
+  }
+  // CSV payload: append non-empty contact columns to header and first data row.
+  const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0)
+  if (lines.length >= 2) {
+    const esc = (v: string) => (/[,"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+    const extraHeaders = active.map(([k]) => k).join(',')
+    const extraValues = active.map(([, v]) => esc(v.trim())).join(',')
+    return [lines[0] + ',' + extraHeaders, lines[1] + ',' + extraValues, ...lines.slice(2)].join('\n')
+  }
+  return trimmed
 }
 
 export default function ScreenPanel({
@@ -18,9 +84,14 @@ export default function ScreenPanel({
   onReport: (report: ScreeningReport, elapsedMs: number) => void
 }) {
   const [text, setText] = useState('')
+  const [contacts, setContacts] = useState<ContactFields>(EMPTY_CONTACTS)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [report, setReport] = useState<ScreeningReport | null>(null)
+
+  const updateContact = (key: keyof ContactFields, value: string) => {
+    setContacts((prev) => ({ ...prev, [key]: value }))
+  }
 
   const runScreen = async (payload: string) => {
     setBusy(true)
@@ -75,6 +146,7 @@ export default function ScreenPanel({
             onClick={() => {
               const payload = JSON.stringify(sample.manifest, null, 2)
               setText(payload)
+              setContacts(EMPTY_CONTACTS)
               void runScreen(payload)
             }}
           >
@@ -90,17 +162,77 @@ export default function ScreenPanel({
           value={text}
           onChange={(event) => setText(event.target.value)}
           rows={8}
-          style={{ width: '100%', border: '1px solid #e6ebf1', borderRadius: 10, padding: 10 }}
+          className="manifest-input"
+          aria-label="Manifest CSV or JSON"
         />
         <input
           type="file"
+          className="file-input"
           accept=".csv,.json,text/csv,application/json"
           onChange={async (event) => {
             const file = event.target.files?.[0]
             if (file) setText(await file.text())
           }}
         />
-        <button className="btn" type="button" disabled={busy} onClick={() => void runScreen(text)}>
+      </div>
+
+      <div className="card stack">
+        <div className="card-head">
+          <h2>Optional party contacts</h2>
+          <span className="muted">Phone, email &amp; address</span>
+        </div>
+        <p className="muted" style={{ margin: 0 }}>
+          Screen phone numbers, email addresses, and street addresses against OFAC and Trade.gov identifiers even when a company uses a new name.
+        </p>
+        <div className="contact-groups">
+          {PARTY_CONTACT_GROUPS.map((group) => (
+            <fieldset key={group.label} className="contact-group">
+              <legend>{group.label}</legend>
+              <div className="contact-grid">
+                <label className="field-label">
+                  <span>{group.label} phone</span>
+                  <input
+                    type="tel"
+                    className="text-input"
+                    placeholder="+86 158 1535 1839"
+                    value={contacts[group.phoneKey]}
+                    onChange={(event) => updateContact(group.phoneKey, event.target.value)}
+                  />
+                </label>
+                <label className="field-label">
+                  <span>{group.label} email</span>
+                  <input
+                    type="email"
+                    className="text-input"
+                    placeholder="name@company.com"
+                    value={contacts[group.emailKey]}
+                    onChange={(event) => updateContact(group.emailKey, event.target.value)}
+                  />
+                </label>
+                <label className="field-label field-label-wide">
+                  <span>{group.label} address</span>
+                  <input
+                    type="text"
+                    className="text-input"
+                    placeholder="Street, city, country"
+                    value={contacts[group.addressKey]}
+                    onChange={(event) => updateContact(group.addressKey, event.target.value)}
+                  />
+                </label>
+              </div>
+            </fieldset>
+          ))}
+        </div>
+        <button
+          className="btn"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            const payload = mergeContactsIntoPayload(text, contacts)
+            if (payload !== text) setText(payload)
+            void runScreen(payload)
+          }}
+        >
           {busy ? 'Screening…' : 'Run screening'}
         </button>
         {error && <p style={{ color: '#b91c1c', margin: 0 }}>{error}</p>}
@@ -121,8 +253,8 @@ export default function ScreenPanel({
 
       {report && (
         <div className="stack">
-          <div className="card" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-            <div>
+          <div className="card report-head">
+            <div style={{ minWidth: 0 }}>
               <h2>Live report</h2>
               <strong>{report.manifest.vesselName}</strong>
               <p className="muted">
@@ -131,9 +263,9 @@ export default function ScreenPanel({
             </div>
             <Pill status={report.overall} />
           </div>
-          {report.lines.map((line) => (
-            <article key={`${line.check}-${line.flag}`} className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+          {report.lines.map((line, index) => (
+            <article key={`${line.check}-${line.flag}-${index}`} className="card">
+              <div className="line-head">
                 <strong>{line.check}</strong>
                 <Pill status={line.status} />
               </div>

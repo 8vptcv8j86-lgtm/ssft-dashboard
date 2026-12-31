@@ -1,19 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildContactIndex, extractContacts, matchAddress, matchEmail, matchPhone } from '../lib/contacts.js'
+import { buildContactIndex, extractContacts, matchAddress, matchEmail, matchPhone, matchPhones } from '../lib/contacts.js'
 import { validateImo } from '../lib/imo.js'
+import { buildLocationSet } from '../lib/locations.js'
 import { buildExactIndex, matchName } from '../lib/match.js'
 import { normalizeName } from '../lib/normalize.js'
 import { parseManifestText } from '../lib/parseManifest.js'
 import { SAMPLE_MANIFESTS } from '../lib/samples.js'
 import { screenManifest } from '../lib/screen.js'
-
-// Status mapping mirrors lib/screen.js.
-function statusOf(hit: ReturnType<typeof matchName>) {
-  if (!hit) return 'Clear'
-  if (['exact', 'alias', 'location', 'reordered'].includes(hit.kind)) return 'Blocked'
-  return 'Needs review'
-}
 
 function entry(name: string, aliases: string[] = [], entryType = 'Entity', extra: Record<string, unknown> = {}) {
   return {
@@ -51,18 +45,36 @@ describe('IMO check digit', () => {
 })
 
 describe('manifest contact fields', () => {
-  it('reads optional phone, email, and address fields', () => {
+  it('reads optional phone, email, and address fields per party', () => {
     const manifest = parseManifestText(JSON.stringify({
       vesselName: 'MV Harbor Lantern',
       shipper: 'Huizhou Youli Fushi Co., Ltd',
       shipperEmail: 'yk@yolimachine.com',
       shipperPhone: '8615815351839',
       consignee: 'Northstar Sample Trading',
+      consigneeAddress: '123 Main St, Christiansted, USVI',
+      notifyParty: 'Christiansted Sample Brokers',
+      notifyPartyEmail: 'ops@example.com',
       originPort: 'USMIA',
       destinationPort: 'USSTX',
-    }))
-    assert.equal((manifest as Record<string, unknown>).shipperEmail, 'yk@yolimachine.com')
-    assert.equal((manifest as Record<string, unknown>).shipperPhone, '8615815351839')
+    })) as Record<string, unknown>
+    assert.equal(manifest.shipperEmail, 'yk@yolimachine.com')
+    assert.equal(manifest.shipperPhone, '8615815351839')
+    assert.equal(manifest.consigneeAddress, '123 Main St, Christiansted, USVI')
+    assert.equal(manifest.notifyPartyEmail, 'ops@example.com')
+  })
+})
+
+describe('dynamic location derivation', () => {
+  it('derives city and country tokens from entry addresses plus the full country list', () => {
+    const locs = buildLocationSet([
+      entry('TEST ENTITY', [], 'Entity', { addresses: ['No. 11 Dongpo Rd, Huizhou City, Guangdong, China'] }),
+    ])
+    assert.equal(locs.has('HUIZHOU'), true)
+    assert.equal(locs.has('GUANGDONG'), true)
+    assert.equal(locs.has('CHINA'), true)
+    assert.equal(locs.has('JAMAICA'), true)
+    assert.equal(locs.has('STREET'), false)
   })
 })
 
@@ -98,13 +110,18 @@ describe('screening against the official lists', { skip: !live || live.lists.som
 
   const missed: Array<[string, string[]]> = [
     ['Huizhou Youli Fushi Co., Ltd', ['Needs review', 'Blocked']],
-    ['Banco Nacional de Cuba, Havana', ['Blocked', 'Needs review']],
-    ['Banco Nacional de Cuba Havana Cuba', ['Blocked', 'Needs review']],
-    ['BANCO NACIONAL DE CUBA - HAVANA', ['Blocked', 'Needs review']],
-    ['Banco Nacional de Cuba (Havana)', ['Blocked', 'Needs review']],
+    ['Youli Fushi', ['Needs review', 'Blocked']],
+    ['Youli Fushi Co Ltd', ['Needs review', 'Blocked']],
+    ['Banco Nacional de Cuba, Havana', ['Blocked']],
+    ['Banco Nacional de Cuba Havana Cuba', ['Blocked']],
+    ['BANCO NACIONAL DE CUBA - HAVANA', ['Blocked']],
+    ['Banco Nacional de Cuba (Havana)', ['Blocked']],
+    ['Cuba Banco Nacional de', ['Blocked']],
+    ['Banco Nacional de Cuba S.A.', ['Blocked']],
+    ['Islamic Republic of Iran Shipping Lines, Tehran', ['Blocked']],
   ]
   for (const [name, allowed] of missed) {
-    it('does not clear ' + name, async () => {
+    it('flags ' + name, async () => {
       const report = await screenManifest({ ...base, consignee: name })
       assert.ok(allowed.includes(line(report, 'Consignee').status), line(report, 'Consignee').status)
     })
@@ -121,10 +138,23 @@ describe('screening against the official lists', { skip: !live || live.lists.som
     assert.equal(line(report, 'Consignee').status, 'Needs review')
   })
 
-  it('clears Maria Rodriguez and Sunrise International', async () => {
-    assert.equal(line(await screenManifest({ ...base, consignee: 'Maria Rodriguez' }), 'Consignee').status, 'Clear')
-    assert.equal(line(await screenManifest({ ...base, consignee: 'Sunrise International' }), 'Consignee').status, 'Clear')
-  })
+  const clearControls = [
+    'Maria Rodriguez',
+    'Sunrise International',
+    'Island Delivery Services',
+    'Stevenson Formel Freight',
+    'Northstar Sample Trading',
+    'John Smith',
+    'Ahmed Hassan',
+    'Caribbean Shipping Lines',
+    'Global Trading Company',
+  ]
+  for (const name of clearControls) {
+    it('clears control ' + name, async () => {
+      const report = await screenManifest({ ...base, consignee: name })
+      assert.equal(line(report, 'Consignee').status, 'Clear')
+    })
+  }
 
   it('clears Island Delivery Services on the Miami to St. Croix route', async () => {
     const report = await screenManifest({ ...base, consignee: 'Island Delivery Services' })
@@ -139,12 +169,21 @@ describe('screening against the official lists', { skip: !live || live.lists.som
     assert.equal(line(report, 'Manifest completeness').status, 'Needs review')
   })
 
-  it('blocks the Youli email and phone even when the name is the renamed supplier', async () => {
+  it('blocks the Youli email and shows all listed parties for the shared Youli phone', async () => {
     const email = await screenManifest({ ...base, shipper: 'Huizhou Youli Fushi Co., Ltd', shipperEmail: 'yk@yolimachine.com' })
     assert.equal(line(email, 'Shipper email').status, 'Blocked')
+    assert.match(line(email, 'Shipper email').flag, /shipper email/i)
     assert.match(line(email, 'Shipper email').matched, /YOULI TECHNOLOGY DEVELOPMENT/)
+
     const phone = await screenManifest({ ...base, shipper: 'Huizhou Youli Fushi Co., Ltd', shipperPhone: '+86 158 1535 1839' })
-    assert.equal(line(phone, 'Shipper phone').status, 'Blocked')
+    const phoneLine = line(phone, 'Shipper phone')
+    assert.equal(phoneLine.status, 'Blocked')
+    assert.match(phoneLine.flag, /shipper phone/i)
+    assert.match(phoneLine.matched, /YOULI TECHNOLOGY DEVELOPMENT/)
+    assert.match(phoneLine.matched, /GUO, Chunyan/)
+    assert.match(phoneLine.matched, /GUO, Ruiguang/)
+    assert.match(phoneLine.matched, /GUO, Yunnian/)
+
     const embedded = await screenManifest({ ...base, shipper: 'Huizhou Youli Fushi yk@yolimachine.com' })
     assert.equal(line(embedded, 'Shipper email').status, 'Blocked')
   })
@@ -154,6 +193,14 @@ describe('screening against the official lists', { skip: !live || live.lists.som
     assert.notEqual(line(hit, 'Shipper address').status, 'Clear')
     const city = await screenManifest({ ...base, shipper: 'Some Trading Co', shipperAddress: 'Havana, Cuba' })
     assert.equal(city.lines.some((l) => l.check.startsWith('Shipper address')), false)
+  })
+
+  it('keeps the three built-in samples Blocked, Needs review, and Clear', async () => {
+    const expected: Record<string, string> = { blocked: 'Blocked', 'near-name': 'Needs review', clean: 'Clear' }
+    for (const sample of SAMPLE_MANIFESTS) {
+      const report = await screenManifest(sample.manifest)
+      assert.equal(report.overall, expected[sample.id], sample.id)
+    }
   })
 
   it('screens a manifest in about a second after the lists load', async () => {
@@ -175,15 +222,21 @@ describe('contact helpers', () => {
     assert.deepEqual(found.emails, ['yk@yolimachine.com'])
     assert.deepEqual(found.phones, ['8615815351839'])
   })
-  it('matches listed contacts on a small fixture', () => {
-    const entries = [entry('YOULI TECHNOLOGY DEVELOPMENT CO., LTD.', ['YOLI MACHINE'], 'Entity', {
-      emails: ['yk@yolimachine.com'],
-      phones: ['8615815351839'],
-      addresses: ['Rm No. 13, 16/F, Unit 2 Huatingge, No. 11 Dongpo Rd, Huizhou City, Guangdong Province, 516001, CN'],
-    })]
+  it('returns all listed parties sharing a phone number', () => {
+    const entries = [
+      entry('YOULI TECHNOLOGY DEVELOPMENT CO., LTD.', ['YOLI MACHINE'], 'Entity', {
+        emails: ['yk@yolimachine.com'],
+        phones: ['8615815351839'],
+        addresses: ['Rm No. 13, 16/F, Unit 2 Huatingge, No. 11 Dongpo Rd, Huizhou City, Guangdong Province, 516001, CN'],
+      }),
+      entry('GUO, Chunyan', [], 'Individual', {
+        phones: ['8615815351839'],
+      }),
+    ]
     const index = buildContactIndex(entries)
     assert.equal(matchEmail('YK@YoliMachine.com', index)?.name, 'YOULI TECHNOLOGY DEVELOPMENT CO., LTD.')
     assert.equal(matchPhone('15815351839', index)?.name, 'YOULI TECHNOLOGY DEVELOPMENT CO., LTD.')
+    assert.equal(matchPhones('15815351839', index).length, 2)
     assert.equal(matchAddress('Huizhou, Guangdong', index), null)
     assert.ok(matchName('Banco Nacional de Cuba', entries, buildExactIndex(entries)) === null)
   })

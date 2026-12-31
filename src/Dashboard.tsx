@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import ScreenPanel from './ScreenPanel'
 import VesselMap from './VesselMap'
 import type { ListSourceInfo, ReviewStatus, ScreeningReport } from '../lib/types'
@@ -47,55 +47,51 @@ function Pill({ status }: { status: ReviewStatus | string }) {
   const cls =
     status === 'Clear' || status === 'CLEAR' || status === 'CLEAR_TO_LOAD' || status === 'Clear to load' || status === 'Approved'
       ? 'pill pill-clear'
-      : status === 'Blocked'
+      : status === 'Blocked' || status === 'BLOCKED'
         ? 'pill pill-block'
         : 'pill pill-review'
   return <span className={cls}>{status}</span>
 }
 
-function NavIcon({ id }: { id: TabId }) {
-  const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8 }
-  if (id === 'dashboard') return <svg {...common}><path d="M4 11 L12 4 L20 11 V20 H4 Z" /></svg>
-  if (id === 'manifests') return <svg {...common}><circle cx="9" cy="8" r="3" /><circle cx="16" cy="9" r="2.4" /><path d="M3.5 19 C4 15, 7 14, 9 14 C11 14, 14 15, 14.5 19" /><path d="M14 19 C14.4 16.5, 16 15.5, 17.5 15.5 C19 15.5, 20.6 16.6, 21 19" /></svg>
-  if (id === 'vessels') return <svg {...common}><path d="M12 5 V19 M5 12 H19" /></svg>
-  if (id === 'analytics') return <svg {...common}><path d="M6 9 A6 6 0 0 1 18 9 C18 14 20 15 20 15 H4 C4 15 6 14 6 9" /><path d="M10 18 A2 2 0 0 0 14 18" /></svg>
-  return <svg {...common}><circle cx="12" cy="12" r="3" /><path d="M12 3 V6 M12 18 V21 M3 12 H6 M18 12 H21 M5.6 5.6 L7.7 7.7 M16.3 16.3 L18.4 18.4 M18.4 5.6 L16.3 7.7 M7.7 16.3 L5.6 18.4" /></svg>
+function SourceTag({ live }: { live: boolean }) {
+  return <span className={`tag ${live ? 'tag-live' : 'tag-sample'}`}>{live ? 'Live' : 'Sample'}</span>
 }
 
 function PillIcon({ kind }: { kind: 'vessels' | 'queue' | 'alerts' }) {
-  const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8 }
+  const props = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const }
   if (kind === 'vessels') {
     return (
-      <svg {...common} aria-hidden="true">
-        <path d="M4 15 L6 10 H18 L20 15 Z" />
-        <path d="M8 10 V7 H13 V10" />
-        <path d="M3 18 C6 16.5, 9 19.5, 12 18 C15 16.5, 18 19.5, 21 18" />
-        <rect x="15.2" y="4.2" width="4.2" height="3.4" rx="0.6" />
-        <path d="M16.2 4.2 V3.4 A1.1 1.1 0 0 1 18.4 3.4 V4.2" />
+      <svg {...props}>
+        <path d="M3 16l2 4h14l2-4H3z" />
+        <path d="M6 16v-5h12v5" />
+        <path d="M10 11V7h4v4" />
       </svg>
     )
   }
   if (kind === 'queue') {
     return (
-      <svg {...common} aria-hidden="true">
-        <circle cx="12" cy="13" r="6.2" />
-        <path d="M12 10.2 V13 L14.2 14.4" />
-        <path d="M16.8 6.2 A7.4 7.4 0 0 1 19.2 9.4" />
-        <path d="M19.4 6.4 V9.6 H16.2" />
+      <svg {...props}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
       </svg>
     )
   }
   return (
-    <svg {...common} aria-hidden="true">
-      <path d="M12 4 L21 19 H3 Z" />
-      <path d="M12 10 V14" />
-      <path d="M12 16.4 V16.6" />
+    <svg {...props}>
+      <path d="M10.3 3.9L1.8 18.5A2 2 0 0 0 3.5 21.5h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
     </svg>
   )
 }
 
-function SourceTag({ live }: { live: boolean }) {
-  return <span className={`tag ${live ? 'tag-live' : 'tag-sample'}`}>{live ? 'Live' : 'Sample'}</span>
+function NavIcon({ id }: { id: TabId }) {
+  const props = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  if (id === 'dashboard') return <svg {...props}><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
+  if (id === 'manifests') return <svg {...props}><circle cx="9" cy="8" r="3" /><path d="M3 19a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 19a5 5 0 0 1 5-4" /></svg>
+  if (id === 'vessels') return <svg {...props}><path d="M12 5v14M5 12h14" /></svg>
+  if (id === 'analytics') return <svg {...props}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>
+  return <svg {...props}><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
 }
 
 export default function Dashboard() {
@@ -105,59 +101,129 @@ export default function Dashboard() {
   const [liveReport, setLiveReport] = useState<ScreeningReport | null>(null)
   const [lastMs, setLastMs] = useState<number | null>(null)
   const [offerNote, setOfferNote] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [alertsOpen, setAlertsOpen] = useState(false)
+
+  const menuBtnRef = useRef<HTMLButtonElement | null>(null)
+  const firstMenuItemRef = useRef<HTMLButtonElement | null>(null)
+  const bellBtnRef = useRef<HTMLButtonElement | null>(null)
+  const alertsRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
+    let active = true
     fetch('/api/lists')
-      .then(async (response) => {
-        const body = await response.json()
-        if (response.ok) setLists(body.sources ?? [])
+      .then((res) => res.json())
+      .then((body: { sources?: ListSourceInfo[] }) => {
+        if (active && body.sources) setLists(body.sources)
       })
-      .finally(() => setListsLoading(false))
+      .catch(() => {})
+      .finally(() => {
+        if (active) setListsLoading(false)
+      })
+    return () => { active = false }
   }, [])
 
+  useEffect(() => {
+    if (menuOpen) {
+      firstMenuItemRef.current?.focus()
+    }
+  }, [menuOpen])
+
+  useEffect(() => {
+    if (!menuOpen && !alertsOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (menuOpen) {
+          setMenuOpen(false)
+          menuBtnRef.current?.focus()
+        }
+        if (alertsOpen) {
+          setAlertsOpen(false)
+          bellBtnRef.current?.focus()
+        }
+      }
+    }
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (alertsOpen && alertsRef.current && !alertsRef.current.contains(target) && !bellBtnRef.current?.contains(target)) {
+        setAlertsOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    document.addEventListener('mousedown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('mousedown', onPointerDown)
+    }
+  }, [menuOpen, alertsOpen])
+
+  const selectTab = (next: TabId) => {
+    setTab(next)
+    setMenuOpen(false)
+    setAlertsOpen(false)
+  }
+
   const live = Boolean(liveReport)
-  const lines = liveReport
+  const counts = useMemo(() => {
+    if (liveReport) {
+      const clear = liveReport.lines.filter((l) => l.status === 'Clear').length
+      const review = liveReport.lines.filter((l) => l.status === 'Needs review').length
+      const blocked = liveReport.lines.filter((l) => l.status === 'Blocked').length
+      const jones = liveReport.lines.filter((l) => l.check.includes('Jones Act') && l.status !== 'Clear').length
+      const ofac = liveReport.lines.filter((l) => l.check.includes('sanctions') && l.status !== 'Clear').length
+      const total = liveReport.lines.length
+      return { total, clear, review, blocked, jones, ofac, clearRate: Math.round((clear / Math.max(1, total)) * 100) }
+    }
+    const clear = SAMPLE_LINES.filter((l) => l.status === 'Clear').length
+    const review = SAMPLE_LINES.filter((l) => l.status === 'Needs review').length
+    const blocked = SAMPLE_LINES.filter((l) => l.status === 'Blocked').length
+    return { total: SAMPLE_LINES.length, clear, review, blocked, jones: 1, ofac: 1, clearRate: Math.round((clear / SAMPLE_LINES.length) * 100) }
+  }, [liveReport])
+
+  const activity = liveReport
     ? liveReport.lines.map((line) => ({
         time: line.checkedAt.slice(11, 16),
-        month: 'Live',
         vessel: liveReport.manifest.vesselName,
         port: liveReport.manifest.destinationPort,
         status: line.status,
         check: line.check,
       }))
-    : SAMPLE_LINES
-  const activity = liveReport ? lines : lines.slice(-8)
+    : SAMPLE_LINES.slice(-8)
 
-  const counts = useMemo(() => {
-    const clear = lines.filter((line) => line.status === 'Clear').length
-    const review = lines.filter((line) => line.status === 'Needs review').length
-    const blocked = lines.filter((line) => line.status === 'Blocked').length
-    const jones = lines.filter((line) => line.check.toLowerCase().includes('jones') && line.status !== 'Clear').length
-    const ofac = lines.filter((line) => line.status === 'Blocked').length
-    const clearRate = lines.length ? Math.round((clear / lines.length) * 100) : 0
-    return { clear, review, blocked, jones, ofac, clearRate, total: lines.length }
-  }, [lines])
+  const alertsList = useMemo(() => {
+    if (liveReport) {
+      return liveReport.lines
+        .filter((l) => l.status !== 'Clear')
+        .map((l) => ({
+          title: l.check,
+          detail: l.why,
+          status: l.status,
+          time: l.checkedAt.slice(11, 16),
+        }))
+    }
+    return SAMPLE_LINES
+      .filter((l) => l.status !== 'Clear')
+      .map((l) => ({
+        title: `${l.vessel} · ${l.port}`,
+        detail: l.check,
+        status: l.status,
+        time: l.time,
+      }))
+  }, [liveReport])
 
-  const featured = liveReport?.manifest.vesselName ?? 'MV Harbor Lantern'
-  const featuredRoute = liveReport
-    ? `${liveReport.manifest.originPort} to ${liveReport.manifest.destinationPort}`
-    : 'USMIA to USSTX'
-  const featuredStatus = liveReport?.overall ?? 'Clear'
-  const riskScore = featuredStatus === 'Clear' ? 0 : featuredStatus === 'Needs review' ? 42 : 91
-  const latestManifest = live ? 'LIVE-SESSION' : 'SAMPLE-MNF-012'
-  const latestStatus = featuredStatus === 'Clear' ? 'Approved' : featuredStatus
+  const listDate = lists.find((s) => s.ok && s.asOf)?.asOf.slice(0, 10) || 'loading'
+  const featured = liveReport ? liveReport.manifest.vesselName : 'MV Harbor Lantern'
+  const featuredRoute = liveReport ? `${liveReport.manifest.originPort} to ${liveReport.manifest.destinationPort}` : 'USMIA to USSTX'
+  const featuredStatus: ReviewStatus = liveReport ? liveReport.overall : 'Clear'
   const trackerStatus = featuredStatus === 'Clear' ? 'CLEAR_TO_LOAD' : featuredStatus
-  const sampleLastCheck = SAMPLE_LINES[SAMPLE_LINES.length - 1]?.time ?? '12/30'
+  const riskScore = featuredStatus === 'Clear' ? 0 : featuredStatus === 'Needs review' ? 42 : 95
+  const latestManifest = liveReport ? `${liveReport.manifest.shipper} -> ${liveReport.manifest.consignee}` : 'SAMPLE-MNF-012'
+  const latestStatus = featuredStatus === 'Clear' ? 'Approved' : featuredStatus
   const lastScreen = liveReport
-    ? `${liveReport.checkedAt.slice(11, 16)}${lastMs == null ? '' : ` · ${lastMs}ms`}`
-    : `${sampleLastCheck} SAMPLE`
-  const listDate = lists.find((item) => item.ok)?.asOf?.slice(0, 10) || 'pending'
-  const monthSeries = MONTHS.map((month) => {
-    const rows = SAMPLE_LINES.filter((line) => line.month === month)
-    const clear = rows.filter((line) => line.status === 'Clear').length
-    return rows.length ? Math.round((clear / rows.length) * 100) : 0
-  })
-  const chartPath = monthSeries
+    ? `${liveReport.checkedAt.slice(11, 16)} UTC${lastMs != null ? ` (${(lastMs / 1000).toFixed(1)}s)` : ''}`
+    : '12/30 SAMPLE'
+  const chartValues = [82, 86, 80, 91, counts.clearRate]
+  const chartPath = chartValues
     .map((value, index) => {
       const x = 16 + index * 66
       const y = 100 - value * 0.7
@@ -176,24 +242,111 @@ export default function Dashboard() {
             <small className="desktop-only">Innovation at the coast</small>
           </div>
         </div>
-        <nav className="desktop-nav">
+        <nav className="desktop-nav" aria-label="Main navigation">
           {TABS.map((item) => (
             <button
               key={item.id}
               type="button"
               className={`nav-btn ${tab === item.id ? 'active' : ''}`}
-              onClick={() => setTab(item.id)}
+              onClick={() => selectTab(item.id)}
             >
               {item.label}
             </button>
           ))}
         </nav>
         <div className="top-actions">
-          <div className="icon-btn" aria-hidden="true">🔔</div>
-          <div className="avatar phone-only" aria-hidden="true">☰</div>
+          <button
+            ref={bellBtnRef}
+            type="button"
+            className="icon-btn bell-btn"
+            aria-label={`Alerts (${alertsList.length})`}
+            aria-expanded={alertsOpen}
+            aria-controls="alerts-popover"
+            onClick={() => {
+              setMenuOpen(false)
+              setAlertsOpen((open) => !open)
+            }}
+          >
+            <span aria-hidden="true">🔔</span>
+            {alertsList.length > 0 && <span className="bell-badge">{alertsList.length}</span>}
+          </button>
+          <button
+            ref={menuBtnRef}
+            type="button"
+            className="avatar phone-only menu-btn"
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav-drawer"
+            onClick={() => {
+              setAlertsOpen(false)
+              setMenuOpen((open) => !open)
+            }}
+          >
+            <span aria-hidden="true">{menuOpen ? '✕' : '☰'}</span>
+          </button>
           <div className="avatar desktop-only" aria-hidden="true">SS</div>
         </div>
       </header>
+
+      {alertsOpen && (
+        <div id="alerts-popover" ref={alertsRef} className="alerts-popover" role="region" aria-label="Compliance alerts">
+          <div className="alerts-popover-head">
+            <strong>Compliance Alerts</strong>
+            <SourceTag live={live} />
+          </div>
+          {alertsList.length === 0 ? (
+            <p className="muted" style={{ margin: '8px 0' }}>No flagged alerts in this session.</p>
+          ) : (
+            <ul className="alerts-list">
+              {alertsList.map((item, idx) => (
+                <li key={`${item.title}-${idx}`}>
+                  <div className="alerts-item-top">
+                    <strong>{item.title}</strong>
+                    <Pill status={item.status} />
+                  </div>
+                  <p className="muted">{item.detail}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            className="btn alerts-action"
+            onClick={() => selectTab('manifests')}
+          >
+            Open Manifests screening
+          </button>
+        </div>
+      )}
+
+      {menuOpen && (
+        <>
+          <div
+            className="drawer-backdrop"
+            aria-hidden="true"
+            onClick={() => setMenuOpen(false)}
+          />
+          <nav
+            id="mobile-nav-drawer"
+            className="mobile-drawer"
+            aria-label="Mobile navigation"
+          >
+            {TABS.map((item, index) => (
+              <button
+                key={item.id}
+                ref={index === 0 ? firstMenuItemRef : undefined}
+                type="button"
+                className={`drawer-item ${tab === item.id ? 'active' : ''}`}
+                aria-current={tab === item.id ? 'page' : undefined}
+                onClick={() => selectTab(item.id)}
+              >
+                <NavIcon id={item.id} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
 
       <div className="demo-strip">
         Demo · sample data + live official lists
@@ -223,7 +376,7 @@ export default function Dashboard() {
                 <div className="phone-pill"><PillIcon kind="alerts" /><span>Alerts</span><b>{counts.blocked}</b></div>
               </div>
               <div className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                   <strong>{featured}</strong>
                   <SourceTag live={live} />
                 </div>
@@ -283,7 +436,7 @@ export default function Dashboard() {
                 <div className="card">
                   <div className="card-head">
                     <h2>Regional Alerts</h2>
-                    <button className="alert-link" type="button" onClick={() => setTab('manifests')}>
+                    <button className="alert-link" type="button" onClick={() => selectTab('manifests')}>
                       {counts.blocked} Critical
                     </button>
                   </div>
@@ -295,47 +448,51 @@ export default function Dashboard() {
               <div className="stack">
                 <div className="card">
                   <h2>Recent Activity Log</h2>
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Timestamp</th>
-                        <th>Vessel</th>
-                        <th>Port</th>
-                        <th>Status</th>
-                        <th>Signature</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {activity.map((line) => (
-                        <tr key={`${line.time}-${line.check}`}>
-                          <td>{line.time}</td>
-                          <td>{line.vessel}</td>
-                          <td>{line.port}</td>
-                          <td><Pill status={line.status} /></td>
-                          <td className="sig-cell">{line.check}</td>
+                  <div className="table-wrap">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Timestamp</th>
+                          <th>Vessel</th>
+                          <th>Port</th>
+                          <th>Status</th>
+                          <th>Signature</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {activity.map((line, idx) => (
+                          <tr key={`${line.time}-${line.check}-${idx}`}>
+                            <td>{line.time}</td>
+                            <td>{line.vessel}</td>
+                            <td>{line.port}</td>
+                            <td><Pill status={line.status} /></td>
+                            <td className="sig-cell">{line.check}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
                 <div className="card">
                   <h2>Sample Manifest</h2>
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Vessel</th>
-                        <th>Route</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>{featured}</td>
-                        <td>{featuredRoute}</td>
-                        <td><Pill status={featuredStatus} /></td>
-                      </tr>
-                    </tbody>
-                  </table>
+                  <div className="table-wrap">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Vessel</th>
+                          <th>Route</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>{featured}</td>
+                          <td>{featuredRoute}</td>
+                          <td><Pill status={featuredStatus} /></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                   <p className="muted" style={{ marginTop: 10 }}>
                     USVI Statutory Exemption: Miami to St. Croix is not a Jones Act movement under 46 U.S.C. 55101(b).
                   </p>
@@ -495,13 +652,14 @@ export default function Dashboard() {
         </div>
       </main>
 
-      <nav className="bottom-nav">
+      <nav className="bottom-nav" aria-label="Bottom navigation">
         {TABS.map((item) => (
           <button
             key={item.id}
             type="button"
             className={tab === item.id ? 'active' : ''}
-            onClick={() => setTab(item.id)}
+            aria-current={tab === item.id ? 'page' : undefined}
+            onClick={() => selectTab(item.id)}
           >
             <NavIcon id={item.id} />
             <span className="sr-only">{item.label}</span>
