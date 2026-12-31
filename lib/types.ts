@@ -10,6 +10,18 @@ export type ManifestInput = {
   destinationPort: string
   vesselFlag?: string
   coastwiseQualified?: 'yes' | 'no' | 'unknown'
+  phone?: string
+  email?: string
+  address?: string
+  shipperPhone?: string
+  shipperEmail?: string
+  shipperAddress?: string
+  consigneePhone?: string
+  consigneeEmail?: string
+  consigneeAddress?: string
+  notifyPartyPhone?: string
+  notifyPartyEmail?: string
+  notifyPartyAddress?: string
 }
 
 export type ScreeningLine = {
