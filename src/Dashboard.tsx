@@ -45,7 +45,7 @@ const CONTACTS = [
 
 function Pill({ status }: { status: ReviewStatus | string }) {
   const cls =
-    status === 'Clear' || status === 'CLEAR' || status === 'Clear to load' || status === 'Approved'
+    status === 'Clear' || status === 'CLEAR' || status === 'CLEAR_TO_LOAD' || status === 'Clear to load' || status === 'Approved'
       ? 'pill pill-clear'
       : status === 'Blocked'
         ? 'pill pill-block'
@@ -60,6 +60,38 @@ function NavIcon({ id }: { id: TabId }) {
   if (id === 'vessels') return <svg {...common}><path d="M12 5 V19 M5 12 H19" /></svg>
   if (id === 'analytics') return <svg {...common}><path d="M6 9 A6 6 0 0 1 18 9 C18 14 20 15 20 15 H4 C4 15 6 14 6 9" /><path d="M10 18 A2 2 0 0 0 14 18" /></svg>
   return <svg {...common}><circle cx="12" cy="12" r="3" /><path d="M12 3 V6 M12 18 V21 M3 12 H6 M18 12 H21 M5.6 5.6 L7.7 7.7 M16.3 16.3 L18.4 18.4 M18.4 5.6 L16.3 7.7 M7.7 16.3 L5.6 18.4" /></svg>
+}
+
+function PillIcon({ kind }: { kind: 'vessels' | 'queue' | 'alerts' }) {
+  const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8 }
+  if (kind === 'vessels') {
+    return (
+      <svg {...common} aria-hidden="true">
+        <path d="M4 15 L6 10 H18 L20 15 Z" />
+        <path d="M8 10 V7 H13 V10" />
+        <path d="M3 18 C6 16.5, 9 19.5, 12 18 C15 16.5, 18 19.5, 21 18" />
+        <rect x="15.2" y="4.2" width="4.2" height="3.4" rx="0.6" />
+        <path d="M16.2 4.2 V3.4 A1.1 1.1 0 0 1 18.4 3.4 V4.2" />
+      </svg>
+    )
+  }
+  if (kind === 'queue') {
+    return (
+      <svg {...common} aria-hidden="true">
+        <circle cx="12" cy="13" r="6.2" />
+        <path d="M12 10.2 V13 L14.2 14.4" />
+        <path d="M16.8 6.2 A7.4 7.4 0 0 1 19.2 9.4" />
+        <path d="M19.4 6.4 V9.6 H16.2" />
+      </svg>
+    )
+  }
+  return (
+    <svg {...common} aria-hidden="true">
+      <path d="M12 4 L21 19 H3 Z" />
+      <path d="M12 10 V14" />
+      <path d="M12 16.4 V16.6" />
+    </svg>
+  )
 }
 
 function SourceTag({ live }: { live: boolean }) {
@@ -114,6 +146,11 @@ export default function Dashboard() {
   const riskScore = featuredStatus === 'Clear' ? 0 : featuredStatus === 'Needs review' ? 42 : 91
   const latestManifest = live ? 'LIVE-SESSION' : 'SAMPLE-MNF-012'
   const latestStatus = featuredStatus === 'Clear' ? 'Approved' : featuredStatus
+  const trackerStatus = featuredStatus === 'Clear' ? 'CLEAR_TO_LOAD' : featuredStatus
+  const sampleLastCheck = SAMPLE_LINES[SAMPLE_LINES.length - 1]?.time ?? '12/30'
+  const lastScreen = liveReport
+    ? `${liveReport.checkedAt.slice(11, 16)}${lastMs == null ? '' : ` · ${lastMs}ms`}`
+    : `${sampleLastCheck} SAMPLE`
   const listDate = lists.find((item) => item.ok)?.asOf?.slice(0, 10) || 'pending'
   const monthSeries = MONTHS.map((month) => {
     const rows = SAMPLE_LINES.filter((line) => line.month === month)
@@ -184,9 +221,9 @@ export default function Dashboard() {
 
             <section className="phone-dash stack">
               <div className="phone-pills">
-                <div className="phone-pill"><span>Active Vessels</span><b>{VESSELS.length}</b></div>
-                <div className="phone-pill"><span>Vetting Queue</span><b>{counts.review}</b></div>
-                <div className="phone-pill"><span>Alerts</span><b>{counts.blocked}</b></div>
+                <div className="phone-pill"><PillIcon kind="vessels" /><span>Active Vessels</span><b>{VESSELS.length}</b></div>
+                <div className="phone-pill"><PillIcon kind="queue" /><span>Vetting Queue</span><b>{counts.review}</b></div>
+                <div className="phone-pill"><PillIcon kind="alerts" /><span>Alerts</span><b>{counts.blocked}</b></div>
               </div>
               <div className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -225,15 +262,34 @@ export default function Dashboard() {
                 </div>
                 <div className="card">
                   <h2>Vessel Tracker</h2>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
-                    <strong>{featured}</strong>
-                    <Pill status={featuredStatus} />
+                  <div className="vessel-strip">
+                    <div>
+                      <strong>{featured}</strong>
+                      <div className="vessel-strip-top">
+                        <span>{featuredRoute}</span>
+                        <Pill status={trackerStatus} />
+                      </div>
+                    </div>
+                    <div className="vessel-strip-meta">
+                      <div>
+                        <span>Risk {riskScore.toFixed(1)}</span>
+                        {!live && <span className="tag tag-sample">Sample</span>}
+                      </div>
+                      <div>
+                        <span>ETA 14:30</span>
+                        <span className="tag tag-sample">Sample</span>
+                      </div>
+                    </div>
                   </div>
-                  <p className="muted">{featuredRoute} · sample route to St. Croix</p>
                   <VesselMap />
                 </div>
                 <div className="card">
-                  <h2>Regional Alerts</h2>
+                  <div className="card-head">
+                    <h2>Regional Alerts</h2>
+                    <button className="alert-link" type="button" onClick={() => setTab('manifests')}>
+                      {counts.blocked} Critical
+                    </button>
+                  </div>
                   <p className="alert-number">{counts.blocked} <span>Critical</span></p>
                   <p className="muted">{counts.review} need review in the current {live ? 'live' : 'sample'} set.</p>
                 </div>
@@ -249,7 +305,7 @@ export default function Dashboard() {
                         <th>Vessel</th>
                         <th>Port</th>
                         <th>Status</th>
-                        <th>Check</th>
+                        <th>Signature</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -259,7 +315,7 @@ export default function Dashboard() {
                           <td>{line.vessel}</td>
                           <td>{line.port}</td>
                           <td><Pill status={line.status} /></td>
-                          <td>{line.check}</td>
+                          <td className="sig-cell">{line.check}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -303,7 +359,7 @@ export default function Dashboard() {
                   <div className="stat-row">
                     <div className="stat"><span className="muted">Checks</span><strong>{counts.total}</strong></div>
                     <div className="stat"><span className="muted">Flags</span><strong>{counts.review + counts.blocked}</strong></div>
-                    <div className="stat"><span className="muted">Last screen</span><strong>{lastMs == null ? '—' : `${lastMs}ms`}</strong></div>
+                    <div className="stat"><span className="muted">Last screen</span><strong className="compact">{lastScreen}</strong></div>
                   </div>
                 </div>
                 <div className="card">
