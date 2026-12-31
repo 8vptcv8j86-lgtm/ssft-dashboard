@@ -14,11 +14,21 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
 ]
 
 const SAMPLE_LINES = [
-  { time: '14:05', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Jones Act coastwise check' },
-  { time: '14:06', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Needs review' as ReviewStatus, check: 'Party name screen' },
-  { time: '14:07', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Blocked' as ReviewStatus, check: 'Sanctions list screen' },
-  { time: '14:08', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Needs review' as ReviewStatus, check: 'Manifest completeness check' },
+  { time: '08/12', month: 'Aug', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
+  { time: '08/28', month: 'Aug', vessel: 'MV Sample Star', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
+  { time: '09/09', month: 'Sep', vessel: 'MV Island Trader', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
+  { time: '09/21', month: 'Sep', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
+  { time: '10/04', month: 'Oct', vessel: 'MV Sample Star', port: 'USSJU', status: 'Needs review' as ReviewStatus, check: 'Jones Act 55102' },
+  { time: '10/18', month: 'Oct', vessel: 'MV Island Trader', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
+  { time: '11/02', month: 'Nov', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
+  { time: '11/19', month: 'Nov', vessel: 'MV Mainland Demo', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
+  { time: '12/06', month: 'Dec', vessel: 'MV Sample Star', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
+  { time: '12/14', month: 'Dec', vessel: 'MV Test Mariner', port: 'USSTX', status: 'Blocked' as ReviewStatus, check: 'Sample sanctions flag' },
+  { time: '12/22', month: 'Dec', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
+  { time: '12/30', month: 'Dec', vessel: 'MV Island Trader', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
 ]
+
+const MONTHS = ['Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 const VESSELS = [
   { name: 'MV Harbor Lantern', flag: 'Panama', route: 'USMIA to USSTX', note: 'Miami to St. Croix is outside the Jones Act under 46 U.S.C. 55101(b).' },
@@ -35,12 +45,21 @@ const CONTACTS = [
 
 function Pill({ status }: { status: ReviewStatus | string }) {
   const cls =
-    status === 'Clear' || status === 'Clear to load' || status === 'Approved'
+    status === 'Clear' || status === 'CLEAR' || status === 'Clear to load' || status === 'Approved'
       ? 'pill pill-clear'
       : status === 'Blocked'
         ? 'pill pill-block'
         : 'pill pill-review'
   return <span className={cls}>{status}</span>
+}
+
+function NavIcon({ id }: { id: TabId }) {
+  const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8 }
+  if (id === 'dashboard') return <svg {...common}><path d="M4 11 L12 4 L20 11 V20 H4 Z" /></svg>
+  if (id === 'manifests') return <svg {...common}><circle cx="9" cy="8" r="3" /><circle cx="16" cy="9" r="2.4" /><path d="M3.5 19 C4 15, 7 14, 9 14 C11 14, 14 15, 14.5 19" /><path d="M14 19 C14.4 16.5, 16 15.5, 17.5 15.5 C19 15.5, 20.6 16.6, 21 19" /></svg>
+  if (id === 'vessels') return <svg {...common}><path d="M12 5 V19 M5 12 H19" /></svg>
+  if (id === 'analytics') return <svg {...common}><path d="M6 9 A6 6 0 0 1 18 9 C18 14 20 15 20 15 H4 C4 15 6 14 6 9" /><path d="M10 18 A2 2 0 0 0 14 18" /></svg>
+  return <svg {...common}><circle cx="12" cy="12" r="3" /><path d="M12 3 V6 M12 18 V21 M3 12 H6 M18 12 H21 M5.6 5.6 L7.7 7.7 M16.3 16.3 L18.4 18.4 M18.4 5.6 L16.3 7.7 M7.7 16.3 L5.6 18.4" /></svg>
 }
 
 function SourceTag({ live }: { live: boolean }) {
@@ -68,12 +87,14 @@ export default function Dashboard() {
   const lines = liveReport
     ? liveReport.lines.map((line) => ({
         time: line.checkedAt.slice(11, 16),
+        month: 'Live',
         vessel: liveReport.manifest.vesselName,
         port: liveReport.manifest.destinationPort,
         status: line.status,
         check: line.check,
       }))
     : SAMPLE_LINES
+  const activity = liveReport ? lines : lines.slice(-8)
 
   const counts = useMemo(() => {
     const clear = lines.filter((line) => line.status === 'Clear').length
@@ -89,13 +110,33 @@ export default function Dashboard() {
   const featuredRoute = liveReport
     ? `${liveReport.manifest.originPort} to ${liveReport.manifest.destinationPort}`
     : 'USMIA to USSTX'
-  const featuredStatus = liveReport?.overall ?? 'Blocked'
+  const featuredStatus = liveReport?.overall ?? 'Clear'
+  const riskScore = featuredStatus === 'Clear' ? 0 : featuredStatus === 'Needs review' ? 42 : 91
+  const latestManifest = live ? 'LIVE-SESSION' : 'SAMPLE-MNF-012'
+  const latestStatus = featuredStatus === 'Clear' ? 'Approved' : featuredStatus
+  const listDate = lists.find((item) => item.ok)?.asOf?.slice(0, 10) || 'pending'
+  const monthSeries = MONTHS.map((month) => {
+    const rows = SAMPLE_LINES.filter((line) => line.month === month)
+    const clear = rows.filter((line) => line.status === 'Clear').length
+    return rows.length ? Math.round((clear / rows.length) * 100) : 0
+  })
+  const chartPath = monthSeries
+    .map((value, index) => {
+      const x = 16 + index * 66
+      const y = 100 - value * 0.7
+      return `${index === 0 ? 'M' : 'L'} ${x} ${y}`
+    })
+    .join(' ')
 
   return (
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <div className="logo-mark">SF</div>
+          <svg className="logo-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <path d="M20 3 L34 9 V20 C34 29 28 35 20 38 C12 35 6 29 6 20 V9 Z" fill="#123056" stroke="#d4a017" strokeWidth="1.6" />
+            <path d="M10 22 C14 18, 18 24, 22 20 C26 16, 30 22, 32 19" fill="none" stroke="#2dd4bf" strokeWidth="2" />
+            <path d="M11 27 C15 23, 19 29, 23 25 C27 21, 30 26, 32 24" fill="none" stroke="#7dd3fc" strokeWidth="1.6" />
+          </svg>
           <div className="brand-text">
             <strong>South Shore</strong>
             <span>FINTECH</span>
@@ -121,7 +162,7 @@ export default function Dashboard() {
       </header>
 
       <div className="demo-strip">
-        DEMO DATA for sample widgets. Live screening uses official OFAC and Trade.gov lists. Prospect rows are target segments, not signed customers.
+        Demo · sample data + live official lists
       </div>
 
       <main className="page">
@@ -153,15 +194,21 @@ export default function Dashboard() {
                   <SourceTag live={live} />
                 </div>
                 <p className="muted">{featuredRoute}</p>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
-                  <Pill status={featuredStatus} />
-                  <span className="muted">Flags {counts.blocked + counts.review}</span>
+                <div className="vessel-meta">
+                  <div>
+                    <span className="muted">Status</span>
+                    <div><Pill status={featuredStatus === 'Clear' ? 'CLEAR' : featuredStatus} /></div>
+                  </div>
+                  <div>
+                    <span className="muted">Risk Score</span>
+                    <strong>{riskScore}</strong>
+                  </div>
                 </div>
               </div>
               <div className="card">
                 <h2>Latest Manifest</h2>
-                <p style={{ margin: '8px 0' }}><strong>{live ? 'LIVE-SESSION' : 'SAMPLE-MNF-001'}</strong></p>
-                <Pill status={featuredStatus} />
+                <p style={{ margin: '8px 0' }}><strong>{latestManifest}</strong></p>
+                <Pill status={latestStatus} />
               </div>
             </section>
 
@@ -169,11 +216,11 @@ export default function Dashboard() {
               <div className="stack">
                 <div className="card">
                   <h2>System Status</h2>
-                  <p className="status-word"><span className="dot" />{listsLoading ? 'LOADING' : lists.every((item) => item.ok) ? 'LISTS READY' : 'LIST ISSUE'}</p>
+                  <p className="status-word"><span className="dot" />{listsLoading ? 'LOADING' : lists.every((item) => item.ok) ? 'ACTIVE' : 'LIST ISSUE'}</p>
                   <p className="muted">
                     {listsLoading
                       ? 'Downloading official screening files.'
-                      : `${lists.filter((item) => item.ok).length} official lists loaded`}
+                      : `${lists.filter((item) => item.ok).length} official lists loaded · as of ${listDate}`}
                   </p>
                 </div>
                 <div className="card">
@@ -187,7 +234,7 @@ export default function Dashboard() {
                 </div>
                 <div className="card">
                   <h2>Regional Alerts</h2>
-                  <p className="alert-number">{counts.blocked} Blocked</p>
+                  <p className="alert-number">{counts.blocked} <span>Critical</span></p>
                   <p className="muted">{counts.review} need review in the current {live ? 'live' : 'sample'} set.</p>
                 </div>
               </div>
@@ -206,7 +253,7 @@ export default function Dashboard() {
                       </tr>
                     </thead>
                     <tbody>
-                      {lines.map((line) => (
+                      {activity.map((line) => (
                         <tr key={`${line.time}-${line.check}`}>
                           <td>{line.time}</td>
                           <td>{line.vessel}</td>
@@ -260,11 +307,14 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <div className="card">
-                  <h2>Vessel Compliance Status</h2>
+                  <h2>Vessel Compliance Status <span className="tag tag-sample">Sample</span></h2>
                   <div className="chart-wrap">
                     <svg className="area-chart" viewBox="0 0 300 120" aria-hidden="true">
-                      <path d="M0 90 C 40 70, 70 80, 100 60 C 140 35, 170 55, 210 40 C 240 30, 270 45, 300 28 L 300 120 L 0 120 Z" fill="#bbf7d0" />
-                      <path d="M0 90 C 40 70, 70 80, 100 60 C 140 35, 170 55, 210 40 C 240 30, 270 45, 300 28" fill="none" stroke="#16a34a" strokeWidth="3" />
+                      <path d={`${chartPath} L 280 110 L 16 110 Z`} fill="#bbf7d0" />
+                      <path d={chartPath} fill="none" stroke="#16a34a" strokeWidth="3" />
+                      {MONTHS.map((month, index) => (
+                        <text key={month} x={16 + index * 66} y="118" fontSize="9" fill="#6b7c90">{month}</text>
+                      ))}
                     </svg>
                     <svg className="area-chart" viewBox="0 0 120 120" style={{ position: 'absolute', inset: 0, margin: 'auto', width: 92, height: 92 }}>
                       <circle cx="60" cy="60" r="42" fill="white" stroke="#e5edf5" strokeWidth="10" />
@@ -365,6 +415,7 @@ export default function Dashboard() {
                   <li key={source.id}>{source.name} — as of {source.asOf || 'unavailable'}</li>
                 ))}
               </ul>
+              <p className="muted">Dashboard widgets use fictional sample manifests. Live screening uses official OFAC and Trade.gov lists. Prospect rows are target segments, not signed customers.</p>
               <p className="muted">This is screening support, not customs clearance or legal advice.</p>
             </div>
           </>
@@ -399,8 +450,8 @@ export default function Dashboard() {
             className={tab === item.id ? 'active' : ''}
             onClick={() => setTab(item.id)}
           >
-            <span>{item.icon}</span>
-            {item.label}
+            <NavIcon id={item.id} />
+            <span className="sr-only">{item.label}</span>
           </button>
         ))}
       </nav>
