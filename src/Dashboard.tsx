@@ -1,387 +1,409 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import ScreenPanel from './ScreenPanel'
+import VesselMap from './VesselMap'
+import type { ListSourceInfo, ReviewStatus, ScreeningReport } from '../lib/types'
 
-type TabId = 'dashboard' | 'screen' | 'manifests' | 'vessels'
-type ReviewStatus = 'Clear' | 'Needs review' | 'Blocked'
+type TabId = 'dashboard' | 'manifests' | 'vessels' | 'analytics' | 'settings'
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'screen', label: 'Screen' },
-  { id: 'manifests', label: 'Manifests' },
-  { id: 'vessels', label: 'Vessels' },
+const TABS: { id: TabId; label: string; icon: string }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: '⌂' },
+  { id: 'manifests', label: 'Manifests', icon: '▤' },
+  { id: 'vessels', label: 'Vessels', icon: '⛴' },
+  { id: 'analytics', label: 'Analytics', icon: '◔' },
+  { id: 'settings', label: 'Settings', icon: '⚙' },
 ]
 
-const SAMPLE_LINES: {
-  check: string
-  flag: string
-  why: string
-  matched: string
-  status: ReviewStatus
-  note: string
-  checkedAt: string
-}[] = [
-  {
-    check: 'Jones Act coastwise check',
-    flag: 'None',
-    why: 'Cargo moved from Miami to St. Croix. Coastwise laws do not apply to the U.S. Virgin Islands, so this mainland-to-USVI voyage is not a Jones Act issue.',
-    matched: '46 U.S.C. 55101(b) — coastwise laws do not apply to the Virgin Islands',
-    status: 'Clear',
-    note: 'Cleared. No coastwise-qualification review is required for this USVI arrival.',
-    checkedAt: '2026-12-30 14:05 AST',
-  },
-  {
-    check: 'Party name screen',
-    flag: 'Near-name match',
-    why: 'Consignee “Northstar Sample Trading” is close to the demo watch name “Northstar Sample Traders LLC,” but the legal names, addresses, and tax IDs do not line up.',
-    matched: 'Demo watch list — near-name comparison only, not a confirmed SDN hit',
-    status: 'Needs review',
-    note: 'Hold for a person to compare the full legal name, address, and identifiers before anyone treats this as a match.',
-    checkedAt: '2026-12-30 14:06 AST',
-  },
-  {
-    check: 'Sanctions list screen',
-    flag: 'Sanctions-list hit',
-    why: 'Vessel owner “Fictional Reefline Logistics” matches a blocked name on the sample sanctions extract used in this demo.',
-    matched: 'OFAC SDN list (sample extract) — Fictional Reefline Logistics',
-    status: 'Blocked',
-    note: 'Do not load. A human reviewer confirmed the owner name on this sample record is the blocked demo entry.',
-    checkedAt: '2026-12-30 14:07 AST',
-  },
-  {
-    check: 'Manifest completeness check',
-    flag: 'Incomplete record',
-    why: 'The bill of lading is missing the consignee street address and the vessel IMO number, so the screen cannot finish identity checks.',
-    matched: 'Internal completeness rule — required party and vessel identifiers',
-    status: 'Needs review',
-    note: 'Ask the broker for the missing address and IMO number, then rerun the screen.',
-    checkedAt: '2026-12-30 14:08 AST',
-  },
+const SAMPLE_LINES = [
+  { time: '14:05', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Jones Act coastwise check' },
+  { time: '14:06', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Needs review' as ReviewStatus, check: 'Party name screen' },
+  { time: '14:07', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Blocked' as ReviewStatus, check: 'Sanctions list screen' },
+  { time: '14:08', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Needs review' as ReviewStatus, check: 'Manifest completeness check' },
+]
+
+const VESSELS = [
+  { name: 'MV Harbor Lantern', flag: 'Panama', route: 'USMIA to USSTX', note: 'Miami to St. Croix is outside the Jones Act under 46 U.S.C. 55101(b).' },
+  { name: 'MV Sample Star', flag: 'Liberia', route: 'USJAX to USSJU', note: 'Not coastwise-qualified. Mainland to Puerto Rico needs review under 46 U.S.C. 55102.' },
+  { name: 'MV Mainland Demo', flag: 'Marshall Islands', route: 'USMIA to USSAV', note: 'Not coastwise-qualified. Mainland to mainland needs review under 46 U.S.C. 55102.' },
+  { name: 'MV Island Trader', flag: 'United States', route: 'USSTX local', note: 'Sample U.S.-flag vessel. Coastwise qualification still has to be confirmed for 55102 routes.' },
 ]
 
 const CONTACTS = [
-  {
-    segment: 'Independent customs brokers',
-    place: 'Christiansted and Frederiksted',
-    role: 'Operations manager',
-  },
-  {
-    segment: 'Small freight forwarders',
-    place: 'St. Croix and Puerto Rico lanes',
-    role: 'Compliance lead',
-  },
-  {
-    segment: 'Regional feeder carriers',
-    place: 'Caribbean island hops',
-    role: 'Port captain',
-  },
+  { segment: 'Independent customs brokers', place: 'Christiansted and Frederiksted', role: 'Operations manager' },
+  { segment: 'Small freight forwarders', place: 'St. Croix and Puerto Rico lanes', role: 'Compliance lead' },
+  { segment: 'Regional feeder carriers', place: 'Caribbean island hops', role: 'Port captain' },
 ]
 
-function StatusPill({ status }: { status: ReviewStatus | string }) {
-  const tone =
-    status === 'Clear' || status === 'Clear to load'
-      ? 'bg-emerald-50 text-emerald-700'
+function Pill({ status }: { status: ReviewStatus | string }) {
+  const cls =
+    status === 'Clear' || status === 'Clear to load' || status === 'Approved'
+      ? 'pill pill-clear'
       : status === 'Blocked'
-        ? 'bg-red-50 text-red-600'
-        : 'bg-amber-50 text-amber-700'
-  return (
-    <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${tone}`}>
-      {status}
-    </span>
-  )
+        ? 'pill pill-block'
+        : 'pill pill-review'
+  return <span className={cls}>{status}</span>
 }
 
-function SampleReport() {
-  return (
-    <section className="space-y-4">
-      <div>
-        <p className="text-[11px] font-bold tracking-widest text-amber-700 uppercase">
-          Sample screening report
-        </p>
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
-          Maritime Compliance Dashboard
-        </h1>
-        <p className="text-sm text-slate-500 mt-2 leading-relaxed">
-          Demo report for one fictional manifest. Names, lists, and notes below are sample data for
-          sales review, not live screening results.
-        </p>
-      </div>
-
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">
-              Sample manifest
-            </p>
-            <p className="text-lg font-extrabold text-slate-900 mt-1">SAMPLE-MNF-001</p>
-          </div>
-          <StatusPill status="Blocked" />
-        </div>
-        <dl className="mt-4 grid grid-cols-1 gap-2 text-sm">
-          <div className="flex justify-between gap-3">
-            <dt className="text-slate-400">Vessel</dt>
-            <dd className="font-medium text-slate-800 text-right">MV Harbor Lantern</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-slate-400">Route</dt>
-            <dd className="font-medium text-slate-800 text-right">USMIA to USSTX</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-slate-400">Shipper</dt>
-            <dd className="font-medium text-slate-800 text-right">Sample Tide Exports</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-slate-400">Consignee</dt>
-            <dd className="font-medium text-slate-800 text-right">Northstar Sample Trading</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-slate-400">Owner</dt>
-            <dd className="font-medium text-slate-800 text-right">Fictional Reefline Logistics</dd>
-          </div>
-        </dl>
-        <p className="text-xs text-slate-500 mt-4 leading-relaxed">
-          Overall sample result: Blocked, because the owner line hit the sample SDN extract. Other
-          lines still show a clear Jones Act result, a near-name match, and an incomplete record.
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        {SAMPLE_LINES.map((line) => (
-          <article
-            key={line.check}
-            className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-sm font-bold text-slate-900">{line.check}</h2>
-              <StatusPill status={line.status} />
-            </div>
-            <p className="text-xs text-slate-500">
-              <span className="font-bold text-slate-600">Flag: </span>
-              {line.flag}
-            </p>
-            <p className="text-sm text-slate-600 leading-relaxed">{line.why}</p>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              <span className="font-bold text-slate-600">Matched: </span>
-              {line.matched}
-            </p>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              <span className="font-bold text-slate-600">Reviewer note: </span>
-              {line.note}
-            </p>
-            <p className="text-[11px] font-mono text-slate-400">Checked at {line.checkedAt}</p>
-          </article>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function OfferAndDisclaimer() {
-  const [noted, setNoted] = useState(false)
-
-  return (
-    <section className="space-y-3">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
-        <p className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">
-          First paid offer
-        </p>
-        <h2 className="text-lg font-extrabold text-slate-900 mt-1">
-          10-manifest prepaid review — $500
-        </h2>
-        <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-          For independent customs brokers and small freight forwarders: send 10 redacted past
-          manifests. A person reviews the screening notes and returns a written sample-style report.
-        </p>
-        <button
-          type="button"
-          onClick={() => setNoted(true)}
-          className="mt-4 w-full bg-slate-900 text-white font-bold py-3 rounded-lg"
-        >
-          Request the 10-manifest review
-        </button>
-        {noted && (
-          <p className="text-xs text-slate-500 mt-3 leading-relaxed">
-            This demo does not take payment or submit a form. Contact South Shore FinTech to start
-            the prepaid review.
-          </p>
-        )}
-      </div>
-      <p className="text-xs text-slate-500 leading-relaxed px-1">
-        This is screening support, not customs clearance or legal advice.
-      </p>
-    </section>
-  )
-}
-
-function ManifestsTab() {
-  const rows = [
-    {
-      vessel: 'MV Harbor Lantern',
-      route: 'USMIA → USSTX',
-      note: 'Clear. Miami to St. Croix is not a Jones Act movement because coastwise laws do not apply to the U.S. Virgin Islands under 46 U.S.C. 55101(b).',
-      status: 'Clear to load',
-    },
-    {
-      vessel: 'MV Sample Star',
-      route: 'USJAX → USSJU',
-      note: 'Jones Act flag. Jacksonville to San Juan is coastwise trade, and this sample vessel is not coastwise-qualified. See 46 U.S.C. 55102.',
-      status: 'Needs review',
-    },
-    {
-      vessel: 'MV Mainland Demo',
-      route: 'USMIA → USSAV',
-      note: 'Jones Act flag. Miami to Savannah is a mainland U.S. to mainland U.S. movement on a non-coastwise-qualified vessel. See 46 U.S.C. 55102.',
-      status: 'Needs review',
-    },
-    {
-      vessel: 'MV Test Mariner',
-      route: 'CNSHA → USSTX',
-      note: 'Sanctions screen on a foreign arrival into St. Croix. This is not a Jones Act coastwise check.',
-      status: 'Blocked',
-    },
-  ]
-
-  return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Manifests</h1>
-      <p className="text-sm text-slate-500 leading-relaxed">
-        Sample manifests only. Jones Act flags are limited to routes where coastwise law applies.
-      </p>
-      <div className="space-y-3">
-        {rows.map((row) => (
-          <div key={row.vessel} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
-            <div className="flex justify-between items-start gap-3">
-              <div>
-                <p className="font-bold text-slate-900">{row.vessel}</p>
-                <p className="text-sm text-slate-600 mt-1">{row.route}</p>
-                <p className="text-xs text-slate-500 mt-2 leading-relaxed">{row.note}</p>
-              </div>
-              <StatusPill status={row.status} />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function VesselsTab() {
-  const rows = [
-    {
-      name: 'MV Harbor Lantern',
-      flag: 'Panama',
-      note: 'Foreign flag. A Miami to St. Croix voyage is outside the Jones Act because 46 U.S.C. 55101(b) excludes the U.S. Virgin Islands from coastwise law.',
-    },
-    {
-      name: 'MV Sample Star',
-      flag: 'Liberia',
-      note: 'Not coastwise-qualified. Do not use this sample vessel for mainland U.S. to Puerto Rico cargo under 46 U.S.C. 55102.',
-    },
-    {
-      name: 'MV Mainland Demo',
-      flag: 'Marshall Islands',
-      note: 'Not coastwise-qualified. Mainland U.S. port-to-port cargo on this vessel would raise a Jones Act flag.',
-    },
-    {
-      name: 'MV Island Trader',
-      flag: 'United States',
-      note: 'Sample U.S.-flag vessel. Coastwise qualification still has to be confirmed before mainland or Puerto Rico coastwise moves.',
-    },
-  ]
-  return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Vessels</h1>
-      <p className="text-sm text-slate-500 leading-relaxed">
-        Sample vessel roster. USVI calls are not treated as Jones Act coastwise voyages.
-      </p>
-      <div className="space-y-3">
-        {rows.map((row) => (
-          <div key={row.name} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
-            <p className="font-bold text-slate-900">{row.name}</p>
-            <p className="text-sm text-slate-600 mt-1">Flag: {row.flag}</p>
-            <p className="text-xs text-slate-500 mt-2 leading-relaxed">{row.note}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function ContactsFooter() {
-  return (
-    <footer className="mt-8 space-y-3">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
-        <p className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">Contacts</p>
-        <h2 className="text-lg font-extrabold text-slate-900 mt-1">South Shore FinTech</h2>
-        <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-          St. Croix, U.S. Virgin Islands. Screening support for independent customs brokers and small
-          freight forwarders.
-        </p>
-        <p className="text-sm text-slate-600 mt-2">Christiansted operations desk</p>
-      </div>
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
-        <p className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">
-          Target segments
-        </p>
-        <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-          Prospect rows are target segments, not signed customers.
-        </p>
-        <div className="mt-3 space-y-3">
-          {CONTACTS.map((row) => (
-            <div key={row.segment} className="border-t border-slate-100 pt-3">
-              <p className="font-bold text-slate-900 text-sm">{row.segment}</p>
-              <p className="text-sm text-slate-600 mt-1">{row.place}</p>
-              <p className="text-xs text-slate-400 mt-1">Typical contact: {row.role}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </footer>
-  )
+function SourceTag({ live }: { live: boolean }) {
+  return <span className={`tag ${live ? 'tag-live' : 'tag-sample'}`}>{live ? 'Live' : 'Sample'}</span>
 }
 
 export default function Dashboard() {
   const [tab, setTab] = useState<TabId>('dashboard')
+  const [lists, setLists] = useState<ListSourceInfo[]>([])
+  const [listsLoading, setListsLoading] = useState(true)
+  const [liveReport, setLiveReport] = useState<ScreeningReport | null>(null)
+  const [lastMs, setLastMs] = useState<number | null>(null)
+  const [offerNote, setOfferNote] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/lists')
+      .then(async (response) => {
+        const body = await response.json()
+        if (response.ok) setLists(body.sources ?? [])
+      })
+      .finally(() => setListsLoading(false))
+  }, [])
+
+  const live = Boolean(liveReport)
+  const lines = liveReport
+    ? liveReport.lines.map((line) => ({
+        time: line.checkedAt.slice(11, 16),
+        vessel: liveReport.manifest.vesselName,
+        port: liveReport.manifest.destinationPort,
+        status: line.status,
+        check: line.check,
+      }))
+    : SAMPLE_LINES
+
+  const counts = useMemo(() => {
+    const clear = lines.filter((line) => line.status === 'Clear').length
+    const review = lines.filter((line) => line.status === 'Needs review').length
+    const blocked = lines.filter((line) => line.status === 'Blocked').length
+    const jones = lines.filter((line) => line.check.toLowerCase().includes('jones') && line.status !== 'Clear').length
+    const ofac = lines.filter((line) => line.status === 'Blocked').length
+    const clearRate = lines.length ? Math.round((clear / lines.length) * 100) : 0
+    return { clear, review, blocked, jones, ofac, clearRate, total: lines.length }
+  }, [lines])
+
+  const featured = liveReport?.manifest.vesselName ?? 'MV Harbor Lantern'
+  const featuredRoute = liveReport
+    ? `${liveReport.manifest.originPort} to ${liveReport.manifest.destinationPort}`
+    : 'USMIA to USSTX'
+  const featuredStatus = liveReport?.overall ?? 'Blocked'
 
   return (
-    <div className="min-h-screen bg-slate-100 font-sans">
-      <header className="bg-[#0f2744] text-white px-4 pt-4 pb-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="shrink-0">
-            <p className="text-lg font-extrabold leading-tight whitespace-nowrap">South Shore</p>
-            <p className="text-xs font-bold tracking-[0.18em] text-teal-400">FINTECH</p>
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <div className="logo-mark">SF</div>
+          <div className="brand-text">
+            <strong>South Shore</strong>
+            <span>FINTECH</span>
           </div>
-          <nav className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-sm pt-1">
-            {TABS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={tab === item.id ? 'text-white font-semibold' : 'text-slate-300'}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
+        </div>
+        <nav className="desktop-nav">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`nav-btn ${tab === item.id ? 'active' : ''}`}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <div className="top-actions">
+          <div className="icon-btn" aria-hidden="true">🔔</div>
+          <div className="avatar phone-only" aria-hidden="true">☰</div>
+          <div className="avatar desktop-only" aria-hidden="true">SS</div>
         </div>
       </header>
 
-      <div className="bg-amber-100 text-amber-900 text-xs font-medium text-center py-2 px-4 leading-relaxed">
-        Sample dashboard data. Live screening uses official OFAC and Trade.gov lists. Prospect rows
-        are target segments, not signed customers.
+      <div className="demo-strip">
+        DEMO DATA for sample widgets. Live screening uses official OFAC and Trade.gov lists. Prospect rows are target segments, not signed customers.
       </div>
 
-      <main className="px-4 py-5 max-w-lg mx-auto pb-10">
+      <main className="page">
         {tab === 'dashboard' && (
-          <div className="space-y-5">
-            <SampleReport />
-            <OfferAndDisclaimer />
-          </div>
+          <>
+            <div className="page-head">
+              <h1>Maritime Compliance Dashboard</h1>
+              <SourceTag live={live} />
+            </div>
+
+            {listsLoading && (
+              <div className="card loading-card" style={{ marginBottom: 14 }}>
+                <h2>Loading official lists</h2>
+                <div className="skeleton" />
+                <div className="skeleton" style={{ width: '70%' }} />
+                <p className="muted">Pre-warming OFAC and Trade.gov files. First load can take about 10 seconds.</p>
+              </div>
+            )}
+
+            <section className="phone-dash stack">
+              <div className="phone-pills">
+                <div className="phone-pill"><span>Active Vessels</span><b>{VESSELS.length}</b></div>
+                <div className="phone-pill"><span>Vetting Queue</span><b>{counts.review}</b></div>
+                <div className="phone-pill"><span>Alerts</span><b>{counts.blocked}</b></div>
+              </div>
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <strong>{featured}</strong>
+                  <SourceTag live={live} />
+                </div>
+                <p className="muted">{featuredRoute}</p>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
+                  <Pill status={featuredStatus} />
+                  <span className="muted">Flags {counts.blocked + counts.review}</span>
+                </div>
+              </div>
+              <div className="card">
+                <h2>Latest Manifest</h2>
+                <p style={{ margin: '8px 0' }}><strong>{live ? 'LIVE-SESSION' : 'SAMPLE-MNF-001'}</strong></p>
+                <Pill status={featuredStatus} />
+              </div>
+            </section>
+
+            <section className="dash-grid desktop-only">
+              <div className="stack">
+                <div className="card">
+                  <h2>System Status</h2>
+                  <p className="status-word"><span className="dot" />{listsLoading ? 'LOADING' : lists.every((item) => item.ok) ? 'LISTS READY' : 'LIST ISSUE'}</p>
+                  <p className="muted">
+                    {listsLoading
+                      ? 'Downloading official screening files.'
+                      : `${lists.filter((item) => item.ok).length} official lists loaded`}
+                  </p>
+                </div>
+                <div className="card">
+                  <h2>Vessel Tracker</h2>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
+                    <strong>{featured}</strong>
+                    <Pill status={featuredStatus} />
+                  </div>
+                  <p className="muted">{featuredRoute} · sample route to St. Croix</p>
+                  <VesselMap />
+                </div>
+                <div className="card">
+                  <h2>Regional Alerts</h2>
+                  <p className="alert-number">{counts.blocked} Blocked</p>
+                  <p className="muted">{counts.review} need review in the current {live ? 'live' : 'sample'} set.</p>
+                </div>
+              </div>
+
+              <div className="stack">
+                <div className="card">
+                  <h2>Recent Activity Log</h2>
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Timestamp</th>
+                        <th>Vessel</th>
+                        <th>Port</th>
+                        <th>Status</th>
+                        <th>Check</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lines.map((line) => (
+                        <tr key={`${line.time}-${line.check}`}>
+                          <td>{line.time}</td>
+                          <td>{line.vessel}</td>
+                          <td>{line.port}</td>
+                          <td><Pill status={line.status} /></td>
+                          <td>{line.check}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="card">
+                  <h2>Sample Manifest</h2>
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Vessel</th>
+                        <th>Route</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>{featured}</td>
+                        <td>{featuredRoute}</td>
+                        <td><Pill status={featuredStatus} /></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p className="muted" style={{ marginTop: 10 }}>
+                    USVI Statutory Exemption: Miami to St. Croix is not a Jones Act movement under 46 U.S.C. 55101(b).
+                  </p>
+                </div>
+              </div>
+
+              <div className="stack col-right">
+                <div className="card">
+                  <h2>Compliance Metrics</h2>
+                  <div className="metric-row">
+                    <div className="metric"><span className="muted">Jones Act</span><strong>{counts.jones}</strong><div className="bar"><span style={{ width: `${Math.min(100, counts.jones * 25)}%` }} /></div></div>
+                    <div className="metric"><span className="muted">OFAC</span><strong>{counts.ofac}</strong><div className="bar"><span style={{ width: `${Math.min(100, counts.ofac * 25)}%` }} /></div></div>
+                    <div className="metric"><span className="muted">Clear</span><strong>{counts.clearRate}%</strong><div className="bar"><span style={{ width: `${counts.clearRate}%` }} /></div></div>
+                  </div>
+                </div>
+                <div className="card">
+                  <h2>Vetting Statistics</h2>
+                  <div className="stat-row">
+                    <div className="stat"><span className="muted">Checks</span><strong>{counts.total}</strong></div>
+                    <div className="stat"><span className="muted">Flags</span><strong>{counts.review + counts.blocked}</strong></div>
+                    <div className="stat"><span className="muted">Last screen</span><strong>{lastMs == null ? '—' : `${lastMs}ms`}</strong></div>
+                  </div>
+                </div>
+                <div className="card">
+                  <h2>Vessel Compliance Status</h2>
+                  <div className="chart-wrap">
+                    <svg className="area-chart" viewBox="0 0 300 120" aria-hidden="true">
+                      <path d="M0 90 C 40 70, 70 80, 100 60 C 140 35, 170 55, 210 40 C 240 30, 270 45, 300 28 L 300 120 L 0 120 Z" fill="#bbf7d0" />
+                      <path d="M0 90 C 40 70, 70 80, 100 60 C 140 35, 170 55, 210 40 C 240 30, 270 45, 300 28" fill="none" stroke="#16a34a" strokeWidth="3" />
+                    </svg>
+                    <svg className="area-chart" viewBox="0 0 120 120" style={{ position: 'absolute', inset: 0, margin: 'auto', width: 92, height: 92 }}>
+                      <circle cx="60" cy="60" r="42" fill="white" stroke="#e5edf5" strokeWidth="10" />
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r="42"
+                        fill="none"
+                        stroke="#16a34a"
+                        strokeWidth="10"
+                        strokeDasharray={`${(counts.clearRate / 100) * 264} 264`}
+                        transform="rotate(-90 60 60)"
+                      />
+                    </svg>
+                    <div className="donut-center">
+                      <div>
+                        <strong>{counts.clearRate}%</strong>
+                        <span>CLEAR</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </>
         )}
-        {tab === 'screen' && <ScreenPanel />}
-        {tab === 'manifests' && <ManifestsTab />}
-        {tab === 'vessels' && <VesselsTab />}
-        <ContactsFooter />
+
+        {tab === 'manifests' && (
+          <>
+            <div className="page-head">
+              <h1>Manifests</h1>
+              <SourceTag live={live} />
+            </div>
+            <ScreenPanel
+              lists={lists}
+              listsLoading={listsLoading}
+              onReport={(report, elapsedMs) => {
+                setLiveReport(report)
+                setLastMs(elapsedMs)
+                setLists(report.lists)
+              }}
+            />
+          </>
+        )}
+
+        {tab === 'vessels' && (
+          <>
+            <div className="page-head">
+              <h1>Vessels</h1>
+              <span className="tag tag-sample">Sample</span>
+            </div>
+            <div className="stack">
+              {VESSELS.map((vessel) => (
+                <div key={vessel.name} className="card">
+                  <strong>{vessel.name}</strong>
+                  <p className="muted">Flag: {vessel.flag} · {vessel.route}</p>
+                  <p className="muted">{vessel.note}</p>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {tab === 'analytics' && (
+          <>
+            <div className="page-head">
+              <h1>Analytics</h1>
+              <SourceTag live={live} />
+            </div>
+            <div className="stack">
+              <div className="card">
+                <h2>Session mix</h2>
+                <div className="stat-row">
+                  <div className="stat"><span className="muted">Clear</span><strong>{counts.clear}</strong></div>
+                  <div className="stat"><span className="muted">Review</span><strong>{counts.review}</strong></div>
+                  <div className="stat"><span className="muted">Blocked</span><strong>{counts.blocked}</strong></div>
+                </div>
+              </div>
+              <div className="card">
+                <h2>Clear rate</h2>
+                <p className="status-word">{counts.clearRate}%</p>
+                <div className="bar"><span style={{ width: `${counts.clearRate}%` }} /></div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === 'settings' && (
+          <>
+            <div className="page-head">
+              <h1>Settings</h1>
+            </div>
+            <div className="card">
+              <h2>List sources</h2>
+              {listsLoading && <p className="muted">Loading official list dates…</p>}
+              <ul className="muted">
+                {lists.map((source) => (
+                  <li key={source.id}>{source.name} — as of {source.asOf || 'unavailable'}</li>
+                ))}
+              </ul>
+              <p className="muted">This is screening support, not customs clearance or legal advice.</p>
+            </div>
+          </>
+        )}
+
+        <div className="footer-block">
+          <div className="card">
+            <h2>First paid offer</h2>
+            <p><strong>10-manifest prepaid review — $500</strong></p>
+            <p className="muted">For independent customs brokers and small freight forwarders. A person reviews 10 redacted past manifests.</p>
+            <button className="btn" type="button" onClick={() => setOfferNote(true)}>Request the 10-manifest review</button>
+            {offerNote && <p className="muted">This demo does not take payment or submit a form.</p>}
+          </div>
+          <div className="card">
+            <h2>Contacts</h2>
+            <p><strong>South Shore FinTech</strong></p>
+            <p className="muted">St. Croix, U.S. Virgin Islands. Christiansted operations desk.</p>
+            <p className="muted">Prospect rows are target segments, not signed customers.</p>
+            {CONTACTS.map((row) => (
+              <p key={row.segment} className="muted">{row.segment} · {row.place} · {row.role}</p>
+            ))}
+          </div>
+          <p className="muted">This is screening support, not customs clearance or legal advice.</p>
+        </div>
       </main>
+
+      <nav className="bottom-nav">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={tab === item.id ? 'active' : ''}
+            onClick={() => setTab(item.id)}
+          >
+            <span>{item.icon}</span>
+            {item.label}
+          </button>
+        ))}
+      </nav>
     </div>
   )
 }
