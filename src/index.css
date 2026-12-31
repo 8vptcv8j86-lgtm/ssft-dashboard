@@ -374,8 +374,12 @@ button, textarea, input { font: inherit; }
   .desktop-nav, .desktop-only { display: none; }
   .phone-only, .phone-dash, .bottom-nav { display: grid; }
   .topbar { min-height: 58px; padding: 0 14px; }
-  .page { width: calc(100% - 20px); margin-top: 12px; }
+  .page { width: calc(100% - 20px); margin-top: 8px; }
+  .page-head { margin-bottom: 8px; }
   .page-head h1 { font-size: 22px; }
+  .phone-dash { gap: 8px; }
+  .phone-pill { padding: 10px 14px; }
+  .stack { gap: 10px; }
   .dash-grid { display: none; }
   .bottom-nav {
     position: fixed;
