@@ -169,14 +169,11 @@ export default function Dashboard() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <svg className="logo-mark" viewBox="0 0 40 40" aria-hidden="true">
-            <path d="M20 3 L34 9 V20 C34 29 28 35 20 38 C12 35 6 29 6 20 V9 Z" fill="#123056" stroke="#d4a017" strokeWidth="1.6" />
-            <path d="M10 22 C14 18, 18 24, 22 20 C26 16, 30 22, 32 19" fill="none" stroke="#2dd4bf" strokeWidth="2" />
-            <path d="M11 27 C15 23, 19 29, 23 25 C27 21, 30 26, 32 24" fill="none" stroke="#7dd3fc" strokeWidth="1.6" />
-          </svg>
+          <img className="logo-mark" src="/ssft-shield.png" alt="" />
           <div className="brand-text">
             <strong>South Shore</strong>
-            <span>FINTECH</span>
+            <span><em>FIN</em><b>TECH</b></span>
+            <small className="desktop-only">Innovation at the coast</small>
           </div>
         </div>
         <nav className="desktop-nav">
