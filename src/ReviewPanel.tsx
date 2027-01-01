@@ -16,6 +16,7 @@ type QueueItem = {
     ocrUsed?: boolean
     extractedText?: string
     fields?: Record<string, string>
+    snippets?: Record<string, string>
   }
   manifest?: Record<string, string>
   screening?: { overall: ReviewStatus; lines: { check: string; status: ReviewStatus; why: string; matched: string }[] }
@@ -77,6 +78,7 @@ async function fileToPayload(file: File) {
 }
 
 export default function ReviewPanel() {
+  const [corrections, setCorrections] = useState<Record<string, string>>({})
   const [text, setText] = useState('')
   const [owner, setOwner] = useState('')
   const [manager, setManager] = useState('')
@@ -152,6 +154,7 @@ export default function ReviewPanel() {
       if (!response.ok) throw new Error(body.error || 'Review pipeline failed.')
       await refresh()
       setSelectedId(body.id)
+      setCorrections({})
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Review pipeline failed.')
     } finally {
@@ -173,6 +176,7 @@ export default function ReviewPanel() {
       if (!response.ok) throw new Error(body.error || 'Sign-off failed.')
       await refresh()
       setSelectedId(body.id)
+      setCorrections({})
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-off failed.')
     } finally {
@@ -343,6 +347,45 @@ export default function ReviewPanel() {
               <div className="guardrail-notice">{selected.intake.warnings.join(' ')}</div>
             ) : null}
             {selected.intake?.ocrUsed && <p className="muted">OCR was used to read this file.</p>}
+            {selected.intake?.fields && (
+              <div>
+                <strong>Extracted fields and source text</strong>
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr><th>Field</th><th>Value</th><th>Source snippet</th></tr>
+                    </thead>
+                    <tbody>
+                      {['vesselName', 'imo', 'shipper', 'consignee', 'notifyParty', 'originPort', 'destinationPort', 'cargo'].map((key) => (
+                        <tr key={key}>
+                          <td>{key}</td>
+                          <td>
+                            <input
+                              className="text-input"
+                              value={corrections[key] ?? selected.intake?.fields?.[key] ?? selected.manifest?.[key] ?? ''}
+                              onChange={(event) => setCorrections((prev) => ({ ...prev, [key]: event.target.value }))}
+                            />
+                          </td>
+                          <td className="muted">{selected.intake?.snippets?.[key] || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy}
+                  onClick={() => void runPipeline({
+                    text: selected.intake?.extractedText || '',
+                    corrections: { ...(selected.intake?.fields || {}), ...corrections },
+                    manifest: undefined,
+                  })}
+                >
+                  Re-run with corrected fields
+                </button>
+              </div>
+            )}
             {selected.screening && (
               <div>
                 <strong>Screening hits</strong>

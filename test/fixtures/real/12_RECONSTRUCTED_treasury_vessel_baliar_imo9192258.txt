@@ -1,0 +1,15 @@
+RECONSTRUCTED FROM PUBLIC TREASURY DOCUMENT - NOT AN ORIGINAL BILL OF LADING
+Source: U.S. Treasury press release, January 19, 2021, "Treasury Targets Venezuelan Oil Sector Sanctions Evasion Network"
+https://home.treasury.gov/news/press-releases/sm1239
+The release says the vessel Baliar (Liberian-flagged crude oil tanker, IMO 9192258), managed or operated by Fides Ship Management LLC, was identified as blocked property, and that all the listed vessels "have recently lifted Venezuelan oil". It does not name the shipper or consignee of any Baliar shipment, so those are marked "not stated in source".
+
+BILL OF LADING (reconstructed vessel details only)
+Vessel: Baliar
+IMO: 9192258
+Flag: Liberia
+Vessel Manager: Fides Ship Management LLC
+Shipper: not stated in source
+Consignee: not stated in source
+Port of Loading: Venezuela (release says the vessels lifted Venezuelan oil; port not named)
+Port of Discharge: not stated in source
+Description of Goods: Venezuelan oil

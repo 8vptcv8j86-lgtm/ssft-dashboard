@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { describe, it } from 'node:test'
+import { extractBillFields, hasShippingLabels } from '../lib/extractBol.js'
+import { jurisdictionHits } from '../lib/jurisdictions.js'
+import { matchName, buildExactIndex } from '../lib/match.js'
+import { intakeDocument } from '../lib/intake.js'
+import { screenManifest } from '../lib/screen.js'
+
+const root = path.resolve('test/fixtures/real')
+
+describe('real manifest fixtures', () => {
+  it('treats a court-stamped scan as lacking shipping labels', async () => {
+    const { extractText, getDocumentProxy } = await import('unpdf')
+    const buf = await readFile(path.join(root, '01_seastar_SJUHAW215ELZ046_sanjuan_to_portelizabeth.pdf'))
+    const pdf = await getDocumentProxy(new Uint8Array(buf))
+    const extracted = await extractText(pdf, { mergePages: true })
+    assert.equal(hasShippingLabels(extracted.text), false)
+    assert.ok(String(extracted.text).replace(/\s+/g, '').length > 40)
+  })
+
+  it('reads the text-layer fertilizer bill without inventing an IMO', async () => {
+    const buf = await readFile(path.join(root, '08_congenbill_BL3_riohaina_to_belize.pdf'))
+    const intake = await intakeDocument({
+      filename: '08.pdf',
+      mime: 'application/pdf',
+      contentBase64: buf.toString('base64'),
+      useLlm: false,
+    })
+    assert.match(intake.fields.shipper || '', /Fertilizer Corporation of America/i)
+    assert.match(intake.fields.consignee || '', /Prosser Fertilizer/i)
+    assert.match(intake.fields.vesselName || '', /BALSA/i)
+    assert.match(intake.fields.originPort || '', /RIO HAINA/i)
+    assert.match(intake.fields.destinationPort || '', /Belize/i)
+    assert.equal(intake.fields.imo || '', '')
+    assert.ok(intake.snippets?.shipper)
+  })
+
+  it('does not take the unlabeled China bill phone number as an IMO', async () => {
+    const buf = await readFile(path.join(root, '09_torshare_CSSZCC170711_yantian_to_losangeles.pdf'))
+    const intake = await intakeDocument({
+      filename: '09.pdf',
+      mime: 'application/pdf',
+      contentBase64: buf.toString('base64'),
+      useLlm: false,
+    })
+    assert.notEqual(intake.fields.imo, '9152700')
+    assert.notEqual(intake.fields.imo, '9729152')
+    assert.match(intake.fields.vesselName || '', /MOL BEACON/i)
+    assert.match(intake.fields.shipper || '', /Torshare/i)
+    assert.match(intake.fields.consignee || '', /IGLO/i)
+  })
+
+  it('rejects phone and seal numbers as IMO values', () => {
+    const phone = extractBillFields('Consignee phone 380-5646375\nSeal 0032287\nVessel HUMACAO')
+    assert.equal(phone.fields.imo || '', '')
+    const labeled = extractBillFields('IMO 9192258')
+    assert.equal(labeled.fields.imo, '9192258')
+  })
+
+  it('reads a label that sits above the value', () => {
+    const fields = extractBillFields('Vessel\nHAWAII\nShipper\nBaxter Healthcare Corp\nConsignee\nBW Montgomery\nPort of loading\nSan Juan\nPort of discharge\nPort Elizabeth').fields
+    assert.equal(fields.vesselName, 'HAWAII')
+    assert.match(fields.shipper, /Baxter/)
+    assert.match(fields.originPort, /San Juan/)
+  })
+
+  it('does not match Baxter, Gardenia, or Irving on one shared word', async () => {
+    const entries = [
+      { name: 'BAXTER', normalized: 'BAXTER', aliases: [], normalizedAliases: [], entryType: 'vessel', source: 'OFAC SDN list', addresses: [] },
+      { name: 'GARDENIA', normalized: 'GARDENIA', aliases: [], normalizedAliases: [], entryType: 'vessel', source: 'OFAC SDN list', addresses: [] },
+      { name: 'IRVING', normalized: 'IRVING', aliases: [], normalizedAliases: [], entryType: 'individual', source: 'OFAC SDN list', addresses: [] },
+    ]
+    const index = buildExactIndex(entries)
+    assert.equal(matchName('Baxter Healthcare Corp', entries, index, { role: 'shipper' }), null)
+    assert.equal(matchName('SEABOARD GARDENIA', entries, index, { role: 'vessel' }), null)
+    assert.equal(matchName('Beeput Irving Freight Forwarding', entries, index, { role: 'consignee' }), null)
+  })
+
+  it('keeps a clean bill Clear when IMO and notify party are absent', async () => {
+    const report = await screenManifest({
+      vesselName: 'AS SAMANTA',
+      shipper: 'Rapid Ocean Freight Inc',
+      consignee: 'Smith Freight Forwarding',
+      notifyParty: '',
+      originPort: 'Miami',
+      destinationPort: 'Kingston',
+      imo: '',
+    })
+    assert.equal(report.lines.find((line) => /completeness/i.test(line.check))?.status, 'Clear')
+    assert.equal(report.lines.find((line) => /Notify/i.test(line.check))?.status, 'Clear')
+  })
+
+  it('flags the reconstructed Cuba shipment as Cuba-related', async () => {
+    const text = await readFile(path.join(root, '10_RECONSTRUCTED_ofac_chisu_ulaex_cuba_cienfuegos.txt'), 'utf8')
+    const hits = jurisdictionHits({
+      shipper: 'Union Latinoamericana de Explosivos (ULAEX)',
+      originPort: 'Cienfuegos, Cuba',
+      cargo: 'Cuban-origin explosives',
+    }, text)
+    assert.ok(hits.some((hit) => hit.id === 'cuba'))
+    assert.match(hits.find((hit) => hit.id === 'cuba')?.reason || '', /Cuba-related/)
+  })
+})

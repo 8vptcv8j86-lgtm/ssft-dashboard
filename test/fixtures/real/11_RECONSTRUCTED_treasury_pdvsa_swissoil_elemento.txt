@@ -1,0 +1,13 @@
+RECONSTRUCTED FROM PUBLIC TREASURY DOCUMENT - NOT AN ORIGINAL BILL OF LADING
+Source: U.S. Treasury press release, January 19, 2021, "Treasury Targets Venezuelan Oil Sector Sanctions Evasion Network"
+https://home.treasury.gov/news/press-releases/sm1239
+Only facts stated in that release are used. The release says Elemento purchased oil from PdVSA and that Swissoil often acted as consignee for oil shipments brokered by Elemento; it does not name the vessel for those shipments, so no vessel is given.
+
+BILL OF LADING (reconstructed from the release's description of the shipments)
+Shipper: Petroleos de Venezuela, S.A. (PdVSA)
+Consignee: Swissoil Trading SA
+Notify Party: Elemento Ltd
+Port of Loading: Venezuela (port not named in source)
+Port of Discharge: Asia (port not named in source)
+Vessel: not stated in source
+Description of Goods: Venezuelan-origin crude oil

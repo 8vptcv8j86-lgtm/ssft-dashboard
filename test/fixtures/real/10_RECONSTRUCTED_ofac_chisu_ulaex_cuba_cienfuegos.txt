@@ -1,0 +1,14 @@
+RECONSTRUCTED FROM PUBLIC OFAC DOCUMENT - NOT AN ORIGINAL BILL OF LADING
+Source: OFAC Enforcement Release, April 21, 2022, "OFAC Settles with Chisu International Corporation for $45,908 Related to Apparent Violations of the Cuban Assets Control Regulations"
+https://ofac.treasury.gov/system/files/126/20220421_chisu.pdf
+Only facts stated in that release are used. Fields the release does not state are marked "not stated in source".
+
+BILL OF LADING (details as described by OFAC for the first transaction, 2016)
+Shipper/Exporter: Union Latinoamericana de Explosivos (ULAEX)
+Shipper Address: La Campana Manicaragua, Villa Clara, Cuba
+Point of Export: Villa Clara
+Port of Loading: Cienfuegos, Cuba
+Consignee: not stated in source (release says Chisu's affiliates in Suriname imported the goods)
+Port of Discharge: Suriname (release says the goods were imported into Suriname; port not named)
+Vessel: not stated in source
+Description of Goods: Cuban-origin explosives and explosive accessories
