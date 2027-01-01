@@ -63,6 +63,31 @@ function screeningApi(): Plugin {
             return
           }
 
+          if (url.startsWith('/api/agent')) {
+            const chunks: Buffer[] = []
+            for await (const chunk of req) chunks.push(Buffer.from(chunk))
+            const raw = Buffer.concat(chunks).toString('utf8')
+            const body = raw ? JSON.parse(raw) : null
+            const mod = await server.ssrLoadModule('/api/agent.ts')
+            await mod.default(
+              { method: req.method, body, headers: req.headers },
+              {
+                status(code: number) {
+                  res.statusCode = code
+                  return this
+                },
+                json(payload: unknown) {
+                  res.setHeader('Content-Type', 'application/json')
+                  res.end(JSON.stringify(payload))
+                },
+                setHeader(name: string, value: string) {
+                  res.setHeader(name, value)
+                },
+              },
+            )
+            return
+          }
+
           send(404, { error: 'Unknown API route' })
         } catch (error) {
           send(500, { error: error instanceof Error ? error.message : 'API error' })

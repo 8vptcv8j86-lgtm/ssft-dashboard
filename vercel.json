@@ -9,5 +9,9 @@
       "path": "/api/lists?refresh=1",
       "schedule": "0 10 * * *"
     }
+  ],
+  "rewrites": [
+    { "source": "/privacy", "destination": "/index.html" },
+    { "source": "/terms", "destination": "/index.html" }
   ]
 }
