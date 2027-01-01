@@ -16,6 +16,7 @@ describe('real manifest fixtures', () => {
     const source = await readFile(new URL('../lib/llm.js', import.meta.url), 'utf8')
     const vision = source.slice(source.indexOf('async function completeVisionText'))
     assert.equal(/timeout\s*:/.test(vision), false)
+    assert.match(vision, /22000/)
   })
 
   it('does not invent parties from a black unreadable scan', async () => {
@@ -136,6 +137,84 @@ describe('real manifest fixtures', () => {
     assert.match(crowley.vesselName, /AS SAMANTA/i)
     assert.match(crowley.originPort, /Miami/i)
     assert.match(crowley.destinationPort, /Kingston/i)
+  })
+
+  it('reads Sea Star and Navieras scan layouts without header or terminal values', () => {
+    const seaStar = extractBillFields([
+      'SEA STAR LINE, LLC COMBINED INLAND / OCEAN LONG FORM BILL OF LADING',
+      'SHIPPER/EXPORTER (COMPLETE NAME, ADDRESS, AND ZIP CODE)',
+      'BAXTER HEALTHCARE CORP. OF PR (SJU05000)',
+      'CONSIGNEE (COMPLETE NAME, ADDRESS, AND ZIP CODE)',
+      'BW MONTGOMERY (USA11111)',
+      'NOTIFY PARTY (COMPLETE NAME, ADDRESS, ZIP CODE, TELEPHONE AND FAX NOS.',
+      'BAXTER HEALTHCARE (USA03930)',
+      'VESSEL                  VOY. NO       FLAG',
+      'HAWAII                  215          N          UNITED STATES',
+      'PORT OF LOADING',
+      'SAN JUAN, PR',
+      'PORT OF DISCHARGE',
+      'PORT ELIZABETH, NJ',
+    ].join('\n')).fields
+    assert.equal(seaStar.vesselName, 'HAWAII')
+    assert.match(seaStar.consignee, /BW MONTGOMERY/)
+    assert.match(seaStar.destinationPort, /PORT ELIZABETH/)
+
+    const navieras = extractBillFields([
+      'NAVIERAS',
+      'HOST FAX BILL OF LADING',
+      'SHIPPER EXPORTER (COMPLETE NAME & ADDRESS)',
+      'BAXTER HEALTHCARE CORP',
+      'CONSIGNEE NO.',
+      'B01554453',
+      'BAXTER HEALTHCARE CORPOR',
+      'CONSIGNEE (COMPLETE NAME & ADDRESS)',
+      'BAXTER HEALTHCARE CORP',
+      'NORTHEAST DISTRIBUTION CENTER',
+      'NOTIFY (NAME, ADDRESS, TAX/PID NO. OR NUMBERS)',
+      'UPON ARRIVAL PLEASE CONTACT',
+      'P COBIAN/LUIS VEGA AT',
+      '787-275-3013',
+      'ESSEL (SEE Cl. 2) VOYAGE NO.',
+      'FLAG',
+      'PORT OF LOADING',
+      'VESSEL TERMINAL',
+      'PORT OF DISCHARGE',
+      'DESTINATION INTERMODAL',
+      'ROUTING FROM DISCHARGE TERMINAL',
+      'HUMACAO',
+      '567N',
+      'SAN JUAN',
+      'PUERTO NUEVO',
+      'ELIZABETH',
+      'MONTGOMERY',
+    ].join('\n')).fields
+    assert.equal(navieras.vesselName, 'HUMACAO')
+    assert.equal(navieras.originPort, 'SAN JUAN')
+    assert.equal(navieras.destinationPort, 'ELIZABETH')
+    assert.match(navieras.consignee, /BAXTER HEALTHCARE CORP/)
+    assert.doesNotMatch(navieras.destinationPort, /INTERMODAL/)
+  })
+
+  it('leaves a blank Crowley notify party empty instead of taking the FMC number', () => {
+    const fields = extractBillFields([
+      '4. NOTIFY PARTY / INTERMEDIATE CONSIGNEE (Name and address)',
+      'FMC: 4602NF',
+      'Crowley Logistics, Inc',
+      '5. DOCUMENT NUMBER',
+      'CAT657645',
+      '14. CARRIER / VESSEL & VOYAGE',
+      'AS SAMANTA / CAR4037',
+      '15. PORT OF LOADING / EXPORT',
+      'Miami',
+      '16. FOREIGN PORT OF UNLOADING (Vessel and air only)',
+      'Kingston',
+      '2. EXPORTER (Principal or seller)',
+      'RAPID OCEAN FREIGHT INC',
+      '3. CONSIGNED TO',
+      'SMITH FREIGHT FORWARDING',
+    ].join('\n')).fields
+    assert.equal(fields.notifyParty || '', '')
+    assert.match(fields.vesselName, /AS SAMANTA/)
   })
 
   it('reads a label that sits above the value', () => {
