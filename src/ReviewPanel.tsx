@@ -404,8 +404,16 @@ export default function ReviewPanel() {
             onClick={async () => {
               setBusy(true)
               try {
-                await fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forceRescreen: true }) })
+                const response = await fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forceRescreen: true }) })
+                const body = await response.json().catch(() => ({}))
+                if (!response.ok) throw new Error(body.error || 'Watch run failed.')
                 await refresh()
+                if (body.rescreen?.queued) {
+                  await new Promise((resolve) => setTimeout(resolve, 4000))
+                  await refresh()
+                }
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Watch run failed.')
               } finally {
                 setBusy(false)
               }
