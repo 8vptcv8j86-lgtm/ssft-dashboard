@@ -113,6 +113,31 @@ describe('real manifest fixtures', () => {
     assert.equal(labeled.fields.imo, '9192258')
   })
 
+  it('reads Crowley and Sea Star OCR layouts without swapping parties', () => {
+    const crowley = extractBillFields([
+      'Crowley Logistics, Inc',
+      '2. EXPORTER (Principal or seller)',
+      'RAPID OCEAN FREIGHT INC',
+      '3. CONSIGNED TO',
+      'SMITH FREIGHT FORWARDING',
+      '4. NOTIFY PARTY / INTERMEDIATE CONSIGNEE (Name and address)',
+      '7. FORWARDING AGENT',
+      'Crowley Logistics, Inc',
+      '14. CARRIER / VESSEL & VOYAGE',
+      'CROWLEY CARIBBEAN SERVICES',
+      'AS SAMANTA / CAR4037',
+      '15. PORT OF LOADING / EXPORT',
+      'Miami',
+      '16. FOREIGN PORT OF UNLOADING (Vessel and air only)',
+      'Kingston',
+    ].join('\n')).fields
+    assert.match(crowley.shipper, /Rapid Ocean/i)
+    assert.match(crowley.consignee, /Smith Freight/i)
+    assert.match(crowley.vesselName, /AS SAMANTA/i)
+    assert.match(crowley.originPort, /Miami/i)
+    assert.match(crowley.destinationPort, /Kingston/i)
+  })
+
   it('reads a label that sits above the value', () => {
     const fields = extractBillFields('Vessel\nHAWAII\nShipper\nBaxter Healthcare Corp\nConsignee\nBW Montgomery\nPort of loading\nSan Juan\nPort of discharge\nPort Elizabeth').fields
     assert.equal(fields.vesselName, 'HAWAII')
