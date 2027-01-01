@@ -732,7 +732,6 @@ button, textarea, input { font: inherit; }
 .agent-answer {
   white-space: normal;
   line-height: 1.55;
-  line-height: 1.55;
   font-size: 14px;
   color: var(--ink);
   overflow-wrap: anywhere;

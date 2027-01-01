@@ -61,4 +61,33 @@ describe('Agent model routing', () => {
     assert.equal(failed.model, null)
     assert.equal(failed.overall, 'Blocked')
   })
+
+  it('screens the original submitted manifest when the model uses the submitted shorthand', async () => {
+    let turns = 0
+    const client = { chat: { completions: { async create() {
+      turns += 1
+      if (turns === 1) return { choices: [{ message: { role: 'assistant', content: null, tool_calls: [
+        { id: 's1', type: 'function', function: { name: 'screen_manifest', arguments: JSON.stringify({ manifestText: 'submitted' }) } },
+        { id: 's2', type: 'function', function: { name: 'generate_review_report', arguments: '{}' } },
+      ] } }] }
+      return { choices: [{ message: { role: 'assistant', content: '**Overall Status: Blocked**\n- Human review is required.' } }] }
+    } } } }
+    const manifestText = JSON.stringify({
+      vesselName: 'MV Harbor Lantern', imo: '9123453', shipper: 'Sample Tide Exports',
+      consignee: 'Banco Nacional de Cuba, Havana', originPort: 'USMIA', destinationPort: 'USSTX',
+    })
+    const res = await runComplianceAgent({ message: 'Screen this manifest', manifestText, ip: '10.0.2.3', clientOverride: client })
+    assert.equal(res.mode, 'ai-gateway')
+    assert.equal(res.overall, 'Blocked')
+    assert.equal(res.fallback, undefined)
+    assert.deepEqual(res.toolCalls.map((c: { name: string }) => c.name), ['screen_manifest', 'generate_review_report'])
+
+    const err = Object.assign(new Error('gateway unavailable'), { status: 503, name: 'InternalServerError' })
+    const failed = await runComplianceAgent({
+      message: 'Screen this manifest', manifestText, ip: '10.0.2.4',
+      clientOverride: { chat: { completions: { async create() { throw err } } } },
+    })
+    assert.equal(failed.mode, 'deterministic-fallback')
+    assert.deepEqual(failed.fallback, { reason: 'model-error', httpStatus: 503, type: 'InternalServerError' })
+  })
 })
