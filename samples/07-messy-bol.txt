@@ -1,0 +1,10 @@
+BILL OF LADING  /  NON-NEGOTIABLE
+Shipper: Island Produce LLC
+Consignee: Caribbean Foods Inc
+Notify Party: Christiansted Sample Brokers
+Ocean Vessel: MV Harbor Lantern
+IMO: 9074729
+Port of Loading: USMIA
+Port of Discharge: USSTX
+Description of Goods: Fresh produce, 12 pallets
+Vessel Owner: Sample Harbor Holdings

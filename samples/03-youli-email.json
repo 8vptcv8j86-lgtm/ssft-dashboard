@@ -1,0 +1,12 @@
+{
+  "vesselName": "MV Sample Star",
+  "imo": "9234563",
+  "shipper": "Huizhou Youli Fushi Co., Ltd",
+  "shipperEmail": "yk@yolimachine.com",
+  "consignee": "Island Delivery Services",
+  "notifyParty": "Christiansted Sample Brokers",
+  "originPort": "CNSHA",
+  "destinationPort": "USSTX",
+  "vesselFlag": "Liberia",
+  "coastwiseQualified": "unknown"
+}

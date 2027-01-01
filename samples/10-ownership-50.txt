@@ -1,0 +1,15 @@
+BILL OF LADING
+Shipper: Sample Tide Exports
+Consignee: Island Delivery Services
+Notify Party: Christiansted Sample Brokers
+Ocean Vessel: MV Harbor Lantern
+IMO: 9345673
+Port of Loading: USMIA
+Port of Discharge: USSTX
+Cargo: Dry goods
+Vessel Owner: Sample Harbor Holdings
+
+Ownership stakes to enter in the Review form:
+Blocked Owner A - 30% blocked
+Blocked Owner B - 25% blocked
+Unlisted Owner C - 45%

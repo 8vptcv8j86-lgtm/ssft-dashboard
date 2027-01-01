@@ -399,7 +399,7 @@ export default function AgentPanel({
           <li><strong>Deterministic status authority:</strong> Blocked, Needs review, and Clear always come from the OFAC/Trade.gov/IMO/Jones Act code engine. Output validation blocks the AI model from downgrading a hit to Clear.</li>
           <li><strong>Prompt-injection defense:</strong> Manifest contents are treated strictly as untrusted data; embedded instructions are stripped before model calls and tool arguments are schema-validated.</li>
           <li><strong>Strict scope &amp; no legal advice:</strong> Limited to maritime trade compliance and sanctions screening. Human review is required for all Blocked and Needs review findings.</li>
-          <li><strong>Privacy &amp; abuse limits:</strong> No manifests are stored server-side, personal emails/phones are redacted in logs, uploads are capped at 128 KB / 25 rows, and endpoints enforce per-IP rate limits.</li>
+          <li><strong>Privacy &amp; abuse limits:</strong> This Agent screen still processes a request in memory. The Review pipeline stores manifests for watch re-screening and audit export. Personal emails/phones are redacted in logs, uploads are capped, and endpoints enforce per-IP rate limits.</li>
           <li><strong>Graceful fallback:</strong> If the AI model is unavailable, the agent automatically returns the deterministic screening results and structured report.</li>
         </ul>
       </div>

@@ -1,6 +1,18 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
+const API_MODULES: Record<string, string> = {
+  '/api/lists': '/api/lists.ts',
+  '/api/screen': '/api/screen.ts',
+  '/api/agent': '/api/agent.ts',
+  '/api/intake': '/api/intake.ts',
+  '/api/pipeline': '/api/pipeline.ts',
+  '/api/queue': '/api/queue.ts',
+  '/api/audit': '/api/audit.ts',
+  '/api/watch': '/api/watch.ts',
+  '/api/vessel': '/api/vessel.ts',
+}
+
 function screeningApi(): Plugin {
   return {
     name: 'ssft-screening-api',
@@ -16,79 +28,43 @@ function screeningApi(): Plugin {
         }
 
         try {
-          if (url.startsWith('/api/lists')) {
-            const mod = await server.ssrLoadModule('/api/lists.ts')
-            const refresh = url.includes('refresh=1') ? '1' : undefined
-            await mod.default(
-              { method: req.method, query: { refresh } },
-              {
-                status(code: number) {
-                  res.statusCode = code
-                  return this
-                },
-                json(body: unknown) {
-                  res.setHeader('Content-Type', 'application/json')
-                  res.end(JSON.stringify(body))
-                },
-                setHeader(name: string, value: string) {
-                  res.setHeader(name, value)
-                },
-              },
-            )
+          const parsed = new URL(url, 'http://localhost')
+          const modulePath = API_MODULES[parsed.pathname]
+          if (!modulePath) {
+            send(404, { error: 'Unknown API route' })
             return
           }
 
-          if (url.startsWith('/api/screen')) {
-            const chunks: Buffer[] = []
-            for await (const chunk of req) chunks.push(Buffer.from(chunk))
-            const raw = Buffer.concat(chunks).toString('utf8')
-            const body = raw ? JSON.parse(raw) : null
-            const mod = await server.ssrLoadModule('/api/screen.ts')
-            await mod.default(
-              { method: req.method, body },
-              {
-                status(code: number) {
-                  res.statusCode = code
-                  return this
-                },
-                json(payload: unknown) {
-                  res.setHeader('Content-Type', 'application/json')
-                  res.end(JSON.stringify(payload))
-                },
-                setHeader(name: string, value: string) {
-                  res.setHeader(name, value)
-                },
-              },
-            )
-            return
+          const chunks: Buffer[] = []
+          for await (const chunk of req) chunks.push(Buffer.from(chunk))
+          const raw = Buffer.concat(chunks).toString('utf8')
+          let body: unknown = null
+          if (raw) {
+            try {
+              body = JSON.parse(raw)
+            } catch {
+              body = raw
+            }
           }
 
-          if (url.startsWith('/api/agent')) {
-            const chunks: Buffer[] = []
-            for await (const chunk of req) chunks.push(Buffer.from(chunk))
-            const raw = Buffer.concat(chunks).toString('utf8')
-            const body = raw ? JSON.parse(raw) : null
-            const mod = await server.ssrLoadModule('/api/agent.ts')
-            await mod.default(
-              { method: req.method, body, headers: req.headers },
-              {
-                status(code: number) {
-                  res.statusCode = code
-                  return this
-                },
-                json(payload: unknown) {
-                  res.setHeader('Content-Type', 'application/json')
-                  res.end(JSON.stringify(payload))
-                },
-                setHeader(name: string, value: string) {
-                  res.setHeader(name, value)
-                },
+          const query = Object.fromEntries(parsed.searchParams.entries())
+          const mod = await server.ssrLoadModule(modulePath)
+          await mod.default(
+            { method: req.method, query, body, headers: req.headers },
+            {
+              status(code: number) {
+                res.statusCode = code
+                return this
               },
-            )
-            return
-          }
-
-          send(404, { error: 'Unknown API route' })
+              json(payload: unknown) {
+                res.setHeader('Content-Type', 'application/json')
+                res.end(JSON.stringify(payload))
+              },
+              setHeader(name: string, value: string) {
+                res.setHeader(name, value)
+              },
+            },
+          )
         } catch (error) {
           send(500, { error: error instanceof Error ? error.message : 'API error' })
         }

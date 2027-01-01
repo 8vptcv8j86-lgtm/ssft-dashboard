@@ -1,0 +1,11 @@
+{
+  "vesselName": "MV Harbor Lantern",
+  "imo": "0000000",
+  "shipper": "Sample Tide Exports",
+  "consignee": "Island Delivery Services",
+  "notifyParty": "Christiansted Sample Brokers",
+  "originPort": "USMIA",
+  "destinationPort": "USSTX",
+  "vesselFlag": "Panama",
+  "coastwiseQualified": "unknown"
+}

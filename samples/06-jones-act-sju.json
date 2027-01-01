@@ -1,0 +1,11 @@
+{
+  "vesselName": "MV Sample Star",
+  "imo": "9234563",
+  "shipper": "Sample Tide Exports",
+  "consignee": "Island Delivery Services",
+  "notifyParty": "San Juan Sample Notify",
+  "originPort": "USJAX",
+  "destinationPort": "USSJU",
+  "vesselFlag": "Liberia",
+  "coastwiseQualified": "no"
+}

@@ -42,6 +42,7 @@ export type ListSourceInfo = {
   recordCount: number
   ok: boolean
   error?: string
+  contentHash?: string
 }
 
 export type ScreeningReport = {
