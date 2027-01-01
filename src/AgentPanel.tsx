@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import SafeMarkdown from './SafeMarkdown'
 import type { ListSourceInfo, ReviewStatus, ScreeningReport } from '../lib/types'
 
 type ReviewReport = {
@@ -277,7 +278,7 @@ export default function AgentPanel({
               </div>
             )}
 
-            <div className="agent-answer">{result.answer}</div>
+            <SafeMarkdown text={result.answer} />
 
             {result.toolCalls.length > 0 && (
               <details className="tool-trace">

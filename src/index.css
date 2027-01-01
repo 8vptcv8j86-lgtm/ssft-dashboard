@@ -723,8 +723,15 @@ button, textarea, input { font: inherit; }
 }
 
 /* ClearManifest Agent & Legal pages */
+.agent-answer p { margin: 0 0 10px; }
+.agent-answer ul, .agent-answer ol { margin: 0 0 10px; padding-left: 22px; }
+.agent-answer ul { list-style: disc; }
+.agent-answer ol { list-style: decimal; }
+.agent-answer li + li { margin-top: 4px; }
+.agent-answer > :last-child { margin-bottom: 0; }
 .agent-answer {
-  white-space: pre-wrap;
+  white-space: normal;
+  line-height: 1.55;
   line-height: 1.55;
   font-size: 14px;
   color: var(--ink);
