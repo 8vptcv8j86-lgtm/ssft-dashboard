@@ -91,3 +91,47 @@ describe('Agent model routing', () => {
     assert.deepEqual(failed.fallback, { reason: 'model-error', httpStatus: 503, type: 'InternalServerError' })
   })
 })
+
+import http from 'node:http'
+
+describe('Netlify generic gateway credentials', () => {
+  it('uses the automatically injected generic gateway credentials when OpenAI variables are absent', async () => {
+    const names = ['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'NETLIFY_AI_GATEWAY_KEY', 'NETLIFY_AI_GATEWAY_URL', 'NETLIFY'];
+    const saved = Object.fromEntries(names.map((n) => [n, process.env[n]]));
+    let received = 0;
+    let auth = '';
+    const server = http.createServer((req, res) => {
+      received += 1;
+      auth = String(req.headers.authorization || '');
+      req.resume();
+      req.on('end', () => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          id: 'test', object: 'chat.completion', created: 0, model: 'gpt-4.1-mini',
+          choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: 'ClearManifest Agent screens maritime manifests.' } }],
+        }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      delete process.env.OPENAI_API_KEY;
+      delete process.env.OPENAI_BASE_URL;
+      delete process.env.NETLIFY;
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('No test server address');
+      process.env.NETLIFY_AI_GATEWAY_KEY = 'test-gateway-token';
+      process.env.NETLIFY_AI_GATEWAY_URL = 'http://127.0.0.1:' + address.port + '/.netlify/ai/';
+      resetRateLimits();
+      const res = await runComplianceAgent({ message: 'Explain maritime compliance screening.', ip: '10.0.2.5' });
+      assert.equal(res.mode, 'ai-gateway');
+      assert.equal(received, 1);
+      assert.equal(auth, 'Bearer test-gateway-token');
+    } finally {
+      for (const n of names) {
+        if (saved[n] === undefined) delete process.env[n];
+        else process.env[n] = saved[n];
+      }
+      await new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConnections(); });
+    }
+  });
+});

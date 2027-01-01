@@ -35,6 +35,7 @@ type AgentResponse = {
   overall: ReviewStatus | null
   mode: string
   model: string | null
+  fallback?: { reason: string; httpStatus?: number; type?: string }
   toolCalls: { name: string; args: Record<string, unknown>; result: unknown }[]
   screening?: ScreeningReport | null
   report?: ReviewReport | null
@@ -132,12 +133,27 @@ export default function AgentPanel({
     setError('')
     const started = performance.now()
     try {
-      const response = await fetch('/api/agent', {
+      const send = () => fetch('/api/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: nextMessage, manifestText: nextManifest }),
       })
-      const body = (await response.json()) as AgentResponse
+      let response = await send()
+      let body = (await response.json()) as AgentResponse
+      // A cold Netlify function can receive gateway credentials only on a later invocation.
+      // Retry once for that specific condition; the fallback remains if the retry fails.
+      if (response.ok && body.mode === 'deterministic-fallback' && body.fallback?.reason === 'gateway-not-configured') {
+        try {
+          const retryResponse = await send()
+          if (retryResponse.ok) {
+            const retryBody = (await retryResponse.json()) as AgentResponse
+            response = retryResponse
+            body = retryBody
+          }
+        } catch {
+          // Keep the deterministic result already returned by the first request.
+        }
+      }
       if (!response.ok) throw new Error(body.error || 'Agent request failed.')
       setResult(body)
       if (body.screening) {
