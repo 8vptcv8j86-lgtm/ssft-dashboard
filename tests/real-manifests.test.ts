@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { extractBillFields, hasShippingLabels } from '../lib/extractBol.js'
+import { dropUnsupportedFields, imageReadability } from '../lib/readGuard.js'
 import { jurisdictionHits } from '../lib/jurisdictions.js'
 import { matchName, buildExactIndex } from '../lib/match.js'
 import { intakeDocument } from '../lib/intake.js'
@@ -11,6 +12,53 @@ import { screenManifest } from '../lib/screen.js'
 const root = path.resolve('test/fixtures/real')
 
 describe('real manifest fixtures', () => {
+  it('does not invent parties from a black unreadable scan', async () => {
+    const { createCanvas } = await import('@napi-rs/canvas')
+    const canvas = createCanvas(400, 520)
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(0, 0, 400, 520)
+    const black = canvas.toBuffer('image/jpeg')
+    const readability = await imageReadability(black)
+    assert.equal(readability.unreadable, true)
+    const intake = await intakeDocument({
+      filename: 'black.jpg',
+      mime: 'image/jpeg',
+      contentBase64: black.toString('base64'),
+      useLlm: false,
+    })
+    assert.equal(intake.fields.shipper || '', '')
+    assert.equal(intake.fields.consignee || '', '')
+    assert.equal(intake.fields.vesselName || '', '')
+    assert.equal(intake.fields.originPort || '', '')
+    assert.equal(intake.fields.destinationPort || '', '')
+    assert.equal(intake.manifest, null)
+    assert.match((intake.warnings || []).join(' '), /could not read this scan/i)
+    const invented = dropUnsupportedFields({
+      shipper: 'MITSUBISHI ELECTRIC CORPORATION',
+      consignee: 'MITSUBISHI ELECTRIC CORPORATION',
+      originPort: 'TOKYO',
+      destinationPort: 'NEW YORK',
+      vesselName: 'HAWAII',
+    }, 'Case 1:05-cv-00245-JJF-LPS Document 151-26 Filed 12/07/2007 Page 2 of 21')
+    assert.equal(invented.fields.shipper, '')
+    assert.equal(invented.fields.originPort, '')
+    assert.ok(invented.dropped.includes('shipper'))
+  })
+
+  it('renders a scanned court exhibit as a readable page image', async () => {
+    const { getDocumentProxy, renderPageAsImage } = await import('unpdf')
+    const buf = await readFile(path.join(root, '01_seastar_SJUHAW215ELZ046_sanjuan_to_portelizabeth.pdf'))
+    const pdf = await getDocumentProxy(new Uint8Array(buf))
+    const image = await renderPageAsImage(pdf, 1, {
+      canvasImport: () => import('@napi-rs/canvas'),
+      width: 800,
+      format: 'jpeg',
+      quality: 0.7,
+    })
+    assert.ok(image.byteLength > 20000)
+  })
+
   it('treats a court-stamped scan as lacking shipping labels', async () => {
     const { extractText, getDocumentProxy } = await import('unpdf')
     const buf = await readFile(path.join(root, '01_seastar_SJUHAW215ELZ046_sanjuan_to_portelizabeth.pdf'))
