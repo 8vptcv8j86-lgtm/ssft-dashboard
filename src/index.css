@@ -809,3 +809,18 @@ button, textarea, input { font: inherit; }
   margin: 0 0 8px;
   color: var(--ink);
 }
+
+.queue-row-active td { background: #eef6fb; }
+.table tbody tr { cursor: pointer; }
+.audit-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  max-height: 280px;
+  overflow: auto;
+}
+select.text-input { appearance: auto; }

@@ -1,0 +1,11 @@
+{
+  "vesselName": "MV Harbor Lantern",
+  "imo": "9123453",
+  "shipper": "Sample Tide Exports",
+  "consignee": "BANCO NACIONAL DE CUBA",
+  "notifyParty": "Christiansted Sample Brokers",
+  "originPort": "USMIA",
+  "destinationPort": "USSTX",
+  "vesselFlag": "Panama",
+  "coastwiseQualified": "unknown"
+}

@@ -1,0 +1,11 @@
+{
+  "vesselName": "MV Sample Star",
+  "imo": "9234563",
+  "shipper": "Island Sample Foods",
+  "consignee": "Banco Nacionel de Cuba",
+  "notifyParty": "San Juan Sample Notify",
+  "originPort": "CNSHA",
+  "destinationPort": "USSTX",
+  "vesselFlag": "Liberia",
+  "coastwiseQualified": "unknown"
+}

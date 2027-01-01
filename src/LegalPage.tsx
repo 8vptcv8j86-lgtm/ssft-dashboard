@@ -48,7 +48,10 @@ export default function LegalPage({
               <section>
                 <h2>2. Data handling and storage</h2>
                 <p>
-                  <strong>No server-side manifest storage:</strong> Manifests and screening queries are processed in memory during your request and are not saved to a South Shore FinTech database. Your browser keeps the current session results in local memory until you refresh or close the tab.
+                  <strong>Manifests and Agent screens:</strong> The original Manifests screening form and ClearManifest Agent still process a request in memory and do not save that one-off query.
+                </p>
+                <p>
+                  <strong>Review pipeline storage:</strong> When you run the Review queue, South Shore FinTech stores the extracted manifest, screening result, investigator notes, vessel checks, watch alerts, and audit file in Netlify Blobs for this site. That storage is required so the watch agent can re-screen past shipments when OFAC or Trade.gov lists change, and so a dated audit record can be exported. There is still no customer account database.
                 </p>
                 <p>
                   <strong>AI processing (Netlify AI Gateway):</strong> When you use ClearManifest Agent, your question and the sanitized manifest data are sent through Netlify AI Gateway to a hosted language model to generate plain-English explanations and report drafts. Do not upload sensitive personal data (such as passport numbers, Social Security numbers, or payment credentials) into this demo.

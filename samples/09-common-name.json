@@ -1,0 +1,11 @@
+{
+  "vesselName": "MV Harbor Lantern",
+  "imo": "9345673",
+  "shipper": "Sample Tide Exports",
+  "consignee": "Mohammed Ali",
+  "notifyParty": "Christiansted Sample Brokers",
+  "originPort": "USMIA",
+  "destinationPort": "USSTX",
+  "vesselFlag": "Panama",
+  "coastwiseQualified": "unknown"
+}

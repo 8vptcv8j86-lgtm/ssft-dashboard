@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import AgentPanel from './AgentPanel'
+import ReviewPanel from './ReviewPanel'
 import ScreenPanel from './ScreenPanel'
 import VesselMap from './VesselMap'
 import type { ListSourceInfo, ReviewStatus, ScreeningReport } from '../lib/types'
 
-type TabId = 'dashboard' | 'agent' | 'manifests' | 'vessels' | 'analytics' | 'settings'
+type TabId = 'dashboard' | 'review' | 'agent' | 'manifests' | 'vessels' | 'analytics' | 'settings'
 
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '⌂' },
+  { id: 'review', label: 'Review', icon: '☰' },
   { id: 'agent', label: 'Agent', icon: '✦' },
   { id: 'manifests', label: 'Manifests', icon: '▤' },
   { id: 'vessels', label: 'Vessels', icon: '⛴' },
@@ -15,7 +17,7 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'settings', label: 'Settings', icon: '⚙' },
 ]
 
-const BOTTOM_TABS: TabId[] = ['dashboard', 'agent', 'manifests', 'vessels', 'settings']
+const BOTTOM_TABS: TabId[] = ['dashboard', 'review', 'manifests', 'agent', 'settings']
 
 const SAMPLE_LINES = [
   { time: '08/12', month: 'Aug', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
@@ -92,6 +94,7 @@ function PillIcon({ kind }: { kind: 'vessels' | 'queue' | 'alerts' }) {
 function NavIcon({ id }: { id: TabId }) {
   const props = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
   if (id === 'dashboard') return <svg {...props}><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
+  if (id === 'review') return <svg {...props}><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></svg>
   if (id === 'agent') return <svg {...props}><path d="M12 3l2.2 5.3L20 10.5l-5.8 2.2L12 18l-2.2-5.3L4 10.5l5.8-2.2L12 3z" /></svg>
   if (id === 'manifests') return <svg {...props}><circle cx="9" cy="8" r="3" /><path d="M3 19a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 19a5 5 0 0 1 5-4" /></svg>
   if (id === 'vessels') return <svg {...props}><path d="M12 5v14M5 12h14" /></svg>
@@ -108,6 +111,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
   const [offerNote, setOfferNote] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [alertsOpen, setAlertsOpen] = useState(false)
+  const [watchAlerts, setWatchAlerts] = useState<{ title: string; detail: string; status: ReviewStatus | string; time: string }[]>([])
 
   const menuBtnRef = useRef<HTMLButtonElement | null>(null)
   const firstMenuItemRef = useRef<HTMLButtonElement | null>(null)
@@ -125,6 +129,22 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
       .finally(() => {
         if (active) setListsLoading(false)
       })
+    fetch('/api/watch')
+      .then((res) => res.json())
+      .then((body: { alerts?: { createdAt: string; reason: string; vessel?: string; acknowledged?: boolean; overall?: string }[] }) => {
+        if (!active) return
+        setWatchAlerts(
+          (body.alerts || [])
+            .filter((alert) => !alert.acknowledged)
+            .map((alert) => ({
+              title: alert.vessel || 'Watch agent',
+              detail: alert.reason,
+              status: (alert.overall as ReviewStatus) || 'Needs review',
+              time: alert.createdAt.slice(11, 16),
+            })),
+        )
+      })
+      .catch(() => {})
     return () => { active = false }
   }, [])
 
@@ -196,8 +216,8 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
     : SAMPLE_LINES.slice(-8)
 
   const alertsList = useMemo(() => {
-    if (liveReport) {
-      return liveReport.lines
+    const screeningAlerts = liveReport
+      ? liveReport.lines
         .filter((l) => l.status !== 'Clear')
         .map((l) => ({
           title: l.check,
@@ -205,16 +225,16 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
           status: l.status,
           time: l.checkedAt.slice(11, 16),
         }))
-    }
-    return SAMPLE_LINES
-      .filter((l) => l.status !== 'Clear')
-      .map((l) => ({
-        title: `${l.vessel} · ${l.port}`,
-        detail: l.check,
-        status: l.status,
-        time: l.time,
-      }))
-  }, [liveReport])
+      : SAMPLE_LINES
+        .filter((l) => l.status !== 'Clear')
+        .map((l) => ({
+          title: `${l.vessel} · ${l.port}`,
+          detail: l.check,
+          status: l.status,
+          time: l.time,
+        }))
+    return [...watchAlerts, ...screeningAlerts]
+  }, [liveReport, watchAlerts])
 
   const listDate = lists.find((s) => s.ok && s.asOf)?.asOf.slice(0, 10) || 'loading'
   const featured = liveReport ? liveReport.manifest.vesselName : 'MV Harbor Lantern'
@@ -317,9 +337,9 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
           <button
             type="button"
             className="btn alerts-action"
-            onClick={() => selectTab('manifests')}
+            onClick={() => selectTab('review')}
           >
-            Open Manifests screening
+            Open review queue
           </button>
         </div>
       )}
@@ -557,6 +577,16 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
           </>
         )}
 
+        {tab === 'review' && (
+          <>
+            <div className="page-head">
+              <h1>Review queue</h1>
+              <SourceTag live={live} />
+            </div>
+            <ReviewPanel />
+          </>
+        )}
+
         {tab === 'agent' && (
           <>
             <div className="page-head">
@@ -656,7 +686,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
                 <ul className="muted" style={{ paddingLeft: 18 }}>
                   <li><strong>Deterministic screening authority:</strong> ClearManifest Agent uses code-level OFAC, Trade.gov CSL, IMO, and Jones Act tools. The AI model can never override a Blocked or Needs review status to Clear.</li>
                   <li><strong>Prompt-injection &amp; scope guardrails:</strong> Uploaded manifests are treated as untrusted data, embedded instructions are neutralized, tool inputs are schema-validated, and off-topic requests are declined.</li>
-                  <li><strong>Privacy &amp; limits:</strong> No manifests are stored server-side, emails/phones are redacted from logs, uploads are capped at 128 KB / 25 rows, and endpoints apply per-IP rate limits.</li>
+                  <li><strong>Privacy &amp; limits:</strong> The original Manifests and Agent screens still screen in memory. The Review pipeline stores manifests, queue items, watch alerts, and audit files in Netlify Blobs so the watch agent can re-screen past shipments. Emails and phones are redacted from logs. Endpoints apply per-IP rate limits.</li>
                 </ul>
               </div>
               <div className="card">
