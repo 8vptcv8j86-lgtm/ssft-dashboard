@@ -11,6 +11,19 @@ import { screenManifest } from '../lib/screen.js'
 const root = path.resolve('test/fixtures/real')
 
 describe('real manifest fixtures', () => {
+  it('renders a scanned court exhibit as a readable page image', async () => {
+    const { getDocumentProxy, renderPageAsImage } = await import('unpdf')
+    const buf = await readFile(path.join(root, '01_seastar_SJUHAW215ELZ046_sanjuan_to_portelizabeth.pdf'))
+    const pdf = await getDocumentProxy(new Uint8Array(buf))
+    const image = await renderPageAsImage(pdf, 1, {
+      canvasImport: () => import('@napi-rs/canvas'),
+      width: 800,
+      format: 'jpeg',
+      quality: 0.7,
+    })
+    assert.ok(image.byteLength > 20000)
+  })
+
   it('treats a court-stamped scan as lacking shipping labels', async () => {
     const { extractText, getDocumentProxy } = await import('unpdf')
     const buf = await readFile(path.join(root, '01_seastar_SJUHAW215ELZ046_sanjuan_to_portelizabeth.pdf'))

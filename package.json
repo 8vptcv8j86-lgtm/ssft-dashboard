@@ -11,6 +11,7 @@
     "timed-review": "node scripts/timed-review.mjs"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@netlify/blobs": "^11.1.15",
     "@netlify/functions": "^7.1.1",
     "leaflet": "^1.9.4",
