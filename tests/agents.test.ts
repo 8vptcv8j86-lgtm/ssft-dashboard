@@ -9,6 +9,10 @@ import { buildAuditRecord, computeAuditHash, verifyAuditRecord } from '../lib/au
 import { resetMemoryStore } from '../lib/store.js'
 import { screenManifest } from '../lib/screen.js'
 import { runReviewPipeline, signOffQueueItem } from '../lib/pipeline.js'
+import { checkVesselAndOwnership } from '../lib/vesselCheck.js'
+import { bandToPercent } from '../lib/ownershipLookup.js'
+import { scoreOcrText } from '../lib/ocr.js'
+import { emailConfigured } from '../lib/email.js'
 import { matchName, buildExactIndex } from '../lib/match.js'
 import { normalizeName } from '../lib/normalize.js'
 
@@ -146,5 +150,55 @@ describe('hit investigator and review pipeline', () => {
     })
     assert.equal(signed.status, 'signed-off')
     assert.equal(signed.signOff.reviewerName, 'A. Reviewer')
+  })
+
+  it('keeps a screening-clean manifest Clear when ownership is not provided', async () => {
+    const vessel = await checkVesselAndOwnership({
+      vesselName: 'MV Harbor Lantern',
+      imo: '9345673',
+      shipper: 'Sample Tide Exports',
+      consignee: 'Island Delivery Services',
+      originPort: 'USMIA',
+      destinationPort: 'USSTX',
+    })
+    assert.equal(vessel.overall, 'Clear')
+    assert.ok(vessel.findings.some((line) => line.note === 'Clear - ownership not provided'))
+  })
+
+  it('still blocks when reviewer-entered blocked stakes reach 50 percent', async () => {
+    const vessel = await checkVesselAndOwnership(
+      {
+        vesselName: 'MV Harbor Lantern',
+        imo: '9345673',
+        shipper: 'Sample Tide Exports',
+        consignee: 'Island Delivery Services',
+        originPort: 'USMIA',
+        destinationPort: 'USSTX',
+      },
+      {
+        ownershipStakes: [
+          { owner: 'Blocked Owner A', percent: 30, blocked: true },
+          { owner: 'Blocked Owner B', percent: 25, blocked: true },
+        ],
+      },
+    )
+    assert.equal(vessel.overall, 'Blocked')
+  })
+})
+
+describe('ownership bands, OCR scoring, and email fallback', () => {
+  it('maps Companies House share bands to conservative percentages', () => {
+    assert.equal(bandToPercent(['ownership-of-shares-75-to-100-percent']), 75)
+    assert.equal(bandToPercent(['ownership-of-shares-25-to-50-percent']), 25)
+  })
+
+  it('asks for a better scan when OCR confidence is low', () => {
+    const scored = scoreOcrText('abc', 41)
+    assert.equal(scored.lowConfidence, true)
+    assert.match(scored.message, /clearer scan/i)
+  })
+
+  it('does not require email credentials for watch alerts', () => {
+    assert.equal(emailConfigured(), false)
   })
 })
