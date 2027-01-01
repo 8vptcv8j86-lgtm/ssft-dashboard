@@ -721,3 +721,91 @@ button, textarea, input { font: inherit; }
   .card { padding: 10px 12px; }
   .contact-group { padding: 8px 10px; }
 }
+
+/* ClearManifest Agent & Legal pages */
+.agent-answer p { margin: 0 0 10px; }
+.agent-answer ul, .agent-answer ol { margin: 0 0 10px; padding-left: 22px; }
+.agent-answer ul { list-style: disc; }
+.agent-answer ol { list-style: decimal; }
+.agent-answer li + li { margin-top: 4px; }
+.agent-answer > :last-child { margin-bottom: 0; }
+.agent-answer {
+  white-space: normal;
+  line-height: 1.55;
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.guardrail-notice {
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.hit-box, .signoff-box {
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.tool-trace summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.download-row, .legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-secondary {
+  background: #eef4f9;
+  color: var(--navy);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-secondary:hover {
+  background: #e1ecf5;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.footer-links a {
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.footer-links a:hover {
+  text-decoration: underline;
+}
+
+.legal-page section h2 {
+  font-size: 16px;
+  margin: 0 0 6px;
+}
+
+.legal-page section p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 0 0 8px;
+  color: var(--ink);
+}

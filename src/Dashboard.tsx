@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import AgentPanel from './AgentPanel'
 import ScreenPanel from './ScreenPanel'
 import VesselMap from './VesselMap'
 import type { ListSourceInfo, ReviewStatus, ScreeningReport } from '../lib/types'
 
-type TabId = 'dashboard' | 'manifests' | 'vessels' | 'analytics' | 'settings'
+type TabId = 'dashboard' | 'agent' | 'manifests' | 'vessels' | 'analytics' | 'settings'
 
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '⌂' },
+  { id: 'agent', label: 'Agent', icon: '✦' },
   { id: 'manifests', label: 'Manifests', icon: '▤' },
   { id: 'vessels', label: 'Vessels', icon: '⛴' },
   { id: 'analytics', label: 'Analytics', icon: '◔' },
   { id: 'settings', label: 'Settings', icon: '⚙' },
 ]
+
+const BOTTOM_TABS: TabId[] = ['dashboard', 'agent', 'manifests', 'vessels', 'settings']
 
 const SAMPLE_LINES = [
   { time: '08/12', month: 'Aug', vessel: 'MV Harbor Lantern', port: 'USSTX', status: 'Clear' as ReviewStatus, check: 'Sample manifest' },
@@ -88,13 +92,14 @@ function PillIcon({ kind }: { kind: 'vessels' | 'queue' | 'alerts' }) {
 function NavIcon({ id }: { id: TabId }) {
   const props = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
   if (id === 'dashboard') return <svg {...props}><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
+  if (id === 'agent') return <svg {...props}><path d="M12 3l2.2 5.3L20 10.5l-5.8 2.2L12 18l-2.2-5.3L4 10.5l5.8-2.2L12 3z" /></svg>
   if (id === 'manifests') return <svg {...props}><circle cx="9" cy="8" r="3" /><path d="M3 19a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 19a5 5 0 0 1 5-4" /></svg>
   if (id === 'vessels') return <svg {...props}><path d="M12 5v14M5 12h14" /></svg>
   if (id === 'analytics') return <svg {...props}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>
   return <svg {...props}><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
 }
 
-export default function Dashboard() {
+export default function Dashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [tab, setTab] = useState<TabId>('dashboard')
   const [lists, setLists] = useState<ListSourceInfo[]>([])
   const [listsLoading, setListsLoading] = useState(true)
@@ -552,6 +557,23 @@ export default function Dashboard() {
           </>
         )}
 
+        {tab === 'agent' && (
+          <>
+            <div className="page-head">
+              <h1>ClearManifest Agent</h1>
+              <SourceTag live={live} />
+            </div>
+            <AgentPanel
+              lists={lists}
+              onReport={(report, elapsedMs) => {
+                setLiveReport(report)
+                setLastMs(elapsedMs)
+                setLists(report.lists)
+              }}
+            />
+          </>
+        )}
+
         {tab === 'manifests' && (
           <>
             <div className="page-head">
@@ -617,16 +639,46 @@ export default function Dashboard() {
             <div className="page-head">
               <h1>Settings</h1>
             </div>
-            <div className="card">
-              <h2>List sources</h2>
-              {listsLoading && <p className="muted">Loading official list dates…</p>}
-              <ul className="muted">
-                {lists.map((source) => (
-                  <li key={source.id}>{source.name} — as of {source.asOf || 'unavailable'}</li>
-                ))}
-              </ul>
-              <p className="muted">Dashboard widgets use fictional sample manifests. Live screening uses official OFAC and Trade.gov lists. Prospect rows are target segments, not signed customers.</p>
-              <p className="muted">This is screening support, not customs clearance or legal advice.</p>
+            <div className="stack">
+              <div className="card">
+                <h2>List sources</h2>
+                {listsLoading && <p className="muted">Loading official list dates…</p>}
+                <ul className="muted">
+                  {lists.map((source) => (
+                    <li key={source.id}>{source.name} — as of {source.asOf || 'unavailable'}</li>
+                  ))}
+                </ul>
+                <p className="muted">Dashboard widgets use fictional sample manifests. Live screening uses official OFAC and Trade.gov lists. Prospect rows are target segments, not signed customers.</p>
+                <p className="muted">This is screening support, not customs clearance or legal advice.</p>
+              </div>
+              <div className="card">
+                <h2>Safety &amp; how it works</h2>
+                <ul className="muted" style={{ paddingLeft: 18 }}>
+                  <li><strong>Deterministic screening authority:</strong> ClearManifest Agent uses code-level OFAC, Trade.gov CSL, IMO, and Jones Act tools. The AI model can never override a Blocked or Needs review status to Clear.</li>
+                  <li><strong>Prompt-injection &amp; scope guardrails:</strong> Uploaded manifests are treated as untrusted data, embedded instructions are neutralized, tool inputs are schema-validated, and off-topic requests are declined.</li>
+                  <li><strong>Privacy &amp; limits:</strong> No manifests are stored server-side, emails/phones are redacted from logs, uploads are capped at 128 KB / 25 rows, and endpoints apply per-IP rate limits.</li>
+                </ul>
+              </div>
+              <div className="card">
+                <h2>Legal &amp; privacy</h2>
+                <p className="muted">South Shore FinTech (USVI LLC formation in progress), St. Croix, U.S. Virgin Islands · namelocr6@gmail.com</p>
+                <div className="legal-links">
+                  <a
+                    href="/privacy"
+                    className="btn btn-secondary"
+                    onClick={(e) => { e.preventDefault(); onNavigate('/privacy') }}
+                  >
+                    Privacy Policy
+                  </a>
+                  <a
+                    href="/terms"
+                    className="btn btn-secondary"
+                    onClick={(e) => { e.preventDefault(); onNavigate('/terms') }}
+                  >
+                    Terms of Service
+                  </a>
+                </div>
+              </div>
             </div>
           </>
         )}
@@ -648,12 +700,19 @@ export default function Dashboard() {
               <p key={row.segment} className="muted">{row.segment} · {row.place} · {row.role}</p>
             ))}
           </div>
+          <div className="footer-links">
+            <a href="/privacy" onClick={(e) => { e.preventDefault(); onNavigate('/privacy') }}>Privacy Policy</a>
+            <span aria-hidden="true">·</span>
+            <a href="/terms" onClick={(e) => { e.preventDefault(); onNavigate('/terms') }}>Terms of Service</a>
+            <span aria-hidden="true">·</span>
+            <a href="mailto:namelocr6@gmail.com">namelocr6@gmail.com</a>
+          </div>
           <p className="muted">This is screening support, not customs clearance or legal advice.</p>
         </div>
       </main>
 
       <nav className="bottom-nav" aria-label="Bottom navigation">
-        {TABS.map((item) => (
+        {TABS.filter((item) => BOTTOM_TABS.includes(item.id)).map((item) => (
           <button
             key={item.id}
             type="button"
