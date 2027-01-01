@@ -7,6 +7,10 @@ describe('Jones Act routing', () => {
     assert.equal(classifyPort('USMIA'), 'mainland')
     assert.equal(classifyPort('USSJU'), 'puerto-rico')
     assert.equal(classifyPort('USSTX'), 'usvi')
+    assert.equal(classifyPort('PORT ELIZABETH, NJ'), 'mainland')
+    assert.equal(classifyPort('PORT EVERGLADES, FL'), 'mainland')
+    assert.equal(classifyPort('ELIZABETH'), 'mainland')
+    assert.equal(classifyPort('Kingston'), 'foreign')
   })
 
   it('clears Miami to St. Croix under the USVI exemption', () => {
