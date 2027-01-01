@@ -40,7 +40,14 @@ Existing:
 - `OPENAI_API_KEY` and `OPENAI_BASE_URL`, or Netlify AI Gateway `NETLIFY_AI_GATEWAY_KEY` and `NETLIFY_AI_GATEWAY_URL`
 - optional `SSFT_AGENT_MODEL` (defaults to `gpt-4.1-mini`)
 
-No new secrets are required. Netlify Blobs works from the Functions runtime with no extra key.
+Optional, free accounts:
+
+- `COMPANIES_HOUSE_API_KEY` — free UK Companies House developer key for PSC ownership suggestions
+- `RESEND_API_KEY` — free Resend API key for watch emails
+- `WATCH_ALERT_EMAIL` — address that should receive watch alerts
+- `EMAIL_FROM` — optional verified sender; defaults to Resend's onboarding sender for tests
+
+If the email variables are missing, watch alerts stay in the dashboard. Netlify Blobs works from the Functions runtime with no extra key. Login is not enabled.
 
 ## Coverage limits
 

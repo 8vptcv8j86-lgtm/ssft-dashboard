@@ -1,3 +1,4 @@
+import { emailConfigured } from '../lib/email.js'
 import { acknowledgeAlert, listAlerts, loadWatchState, runWatch } from '../lib/watch.js'
 import { parseBody } from '../lib/http.js'
 
@@ -15,7 +16,9 @@ export default async function handler(req: Req, res: Res) {
       res.status(200).json({
         state: await loadWatchState(),
         alerts: await listAlerts(),
-        email: 'No email mechanism is configured, so watch alerts stay in the dashboard.',
+        email: emailConfigured()
+          ? 'Watch alerts are also emailed to WATCH_ALERT_EMAIL through Resend.'
+          : 'No email key is configured, so watch alerts stay in the dashboard.',
       })
       return
     }
