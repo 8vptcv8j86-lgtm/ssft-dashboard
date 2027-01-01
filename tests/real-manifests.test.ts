@@ -12,6 +12,12 @@ import { screenManifest } from '../lib/screen.js'
 const root = path.resolve('test/fixtures/real')
 
 describe('real manifest fixtures', () => {
+  it('does not send a timeout argument the vision gateway rejects', async () => {
+    const source = await readFile(new URL('../lib/llm.js', import.meta.url), 'utf8')
+    const vision = source.slice(source.indexOf('async function completeVisionText'))
+    assert.equal(/timeout\s*:/.test(vision), false)
+  })
+
   it('does not invent parties from a black unreadable scan', async () => {
     const { createCanvas } = await import('@napi-rs/canvas')
     const canvas = createCanvas(400, 520)
@@ -33,7 +39,7 @@ describe('real manifest fixtures', () => {
     assert.equal(intake.fields.originPort || '', '')
     assert.equal(intake.fields.destinationPort || '', '')
     assert.equal(intake.manifest, null)
-    assert.match((intake.warnings || []).join(' '), /could not read this scan/i)
+    assert.match((intake.warnings || []).join(' '), /couldn't read this scan/i)
     const invented = dropUnsupportedFields({
       shipper: 'MITSUBISHI ELECTRIC CORPORATION',
       consignee: 'MITSUBISHI ELECTRIC CORPORATION',
