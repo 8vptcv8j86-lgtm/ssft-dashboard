@@ -485,6 +485,24 @@ button, textarea, input { font: inherit; }
 .pill-clear { background: var(--green-soft); color: #15803d; }
 .pill-review { background: #fef3c7; color: #b45309; }
 .pill-block { background: #fee2e2; color: #b91c1c; }
+.pill-muted { background: #e5e7eb; color: #4b5563; }
+
+.faceid-btn {
+  width: 100%;
+  min-height: 56px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--navy);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 13px;
+}
 
 .metric-row, .stat-row {
   display: grid;
@@ -551,6 +569,9 @@ button, textarea, input { font: inherit; }
 .footer-block { margin-top: 16px; display: grid; gap: 12px; }
 
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   border: 0;
   border-radius: 10px;
@@ -559,6 +580,8 @@ button, textarea, input { font: inherit; }
   font-weight: 700;
   padding: 11px 12px;
   cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
 }
 .btn:disabled { opacity: 0.6; }
 

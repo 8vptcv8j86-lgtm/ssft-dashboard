@@ -11,6 +11,15 @@ const API_MODULES: Record<string, string> = {
   '/api/audit': '/api/audit.ts',
   '/api/watch': '/api/watch.ts',
   '/api/vessel': '/api/vessel.ts',
+  '/api/login': '/api/login.ts',
+  '/api/logout': '/api/logout.ts',
+  '/api/session': '/api/session.ts',
+  '/api/auth/enroll-window': '/api/auth-enroll-window.ts',
+  '/api/auth/register-options': '/api/auth-register-options.ts',
+  '/api/auth/register-verify': '/api/auth-register-verify.ts',
+  '/api/auth/login-options': '/api/auth-login-options.ts',
+  '/api/auth/login-verify': '/api/auth-login-verify.ts',
+  '/api/auth/passkey-status': '/api/auth-passkey-status.ts',
 }
 
 function screeningApi(): Plugin {

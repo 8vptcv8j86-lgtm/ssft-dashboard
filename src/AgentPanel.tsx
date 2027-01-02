@@ -100,7 +100,7 @@ const CLEAN_SAMPLE = JSON.stringify(
 
 function Pill({ status }: { status: ReviewStatus | string }) {
   const cls =
-    status === 'Clear' ? 'pill pill-clear' : status === 'Blocked' ? 'pill pill-block' : 'pill pill-review'
+    status === 'Clear' ? 'pill pill-clear' : status === 'Blocked' ? 'pill pill-block' : status === 'Not checked' ? 'pill pill-muted' : 'pill pill-review'
   return <span className={cls}>{status}</span>
 }
 

@@ -162,7 +162,7 @@ describe('hit investigator and review pipeline', () => {
       destinationPort: 'USSTX',
     })
     assert.equal(vessel.overall, 'Clear')
-    assert.ok(vessel.findings.some((line) => line.note === 'Clear - ownership not provided'))
+    assert.ok(vessel.findings.some((line) => line.status === 'Not checked' && line.note === 'Not checked'))
   })
 
   it('still blocks when reviewer-entered blocked stakes reach 50 percent', async () => {

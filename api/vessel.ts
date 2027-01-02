@@ -1,8 +1,9 @@
+import { requireAccess } from '../lib/access.js'
 import { parseBody } from '../lib/http.js'
 import { parseOwnershipText } from '../lib/ownership.js'
 import { checkVesselAndOwnership } from '../lib/vesselCheck.js'
 
-type Req = { method?: string; body?: unknown }
+type Req = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> }
 type Res = { status: (code: number) => Res; json: (body: unknown) => void; setHeader: (name: string, value: string) => void }
 
 export default async function handler(req: Req, res: Res) {
@@ -15,6 +16,7 @@ export default async function handler(req: Req, res: Res) {
     res.status(405).json({ error: 'POST vessel and ownership fields to /api/vessel.' })
     return
   }
+  if (!requireAccess(req, res)) return
   try {
     const body = parseBody(req.body)
     const stakes = Array.isArray(body.ownershipStakes)

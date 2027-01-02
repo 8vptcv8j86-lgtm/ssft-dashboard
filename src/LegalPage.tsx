@@ -64,7 +64,7 @@ export default function LegalPage({
               <section>
                 <h2>3. Accounts, cookies, and tracking</h2>
                 <p>
-                  This app has no user accounts, passwords, or sign-in screens. We do not use advertising trackers, third-party marketing pixels, or analytics cookies. Only strictly necessary hosting/browser mechanics required to serve the site and API responses are used.
+                  This app has no customer accounts or passwords. Owner access to stored review data is protected by a passkey (Face ID) and an access-code fallback. After a successful sign-in, the site stores an HttpOnly access cookie for 90 days. We do not use advertising trackers, third-party marketing pixels, or analytics cookies. Only strictly necessary hosting/browser mechanics required to serve the site and API responses are used.
                 </p>
               </section>
 

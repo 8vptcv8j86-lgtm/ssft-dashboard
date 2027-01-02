@@ -1,7 +1,8 @@
+import { requireAccess } from '../lib/access.js'
 import { listQueue, loadQueueItem, signOffQueueItem } from '../lib/pipeline.js'
 import { parseBody } from '../lib/http.js'
 
-type Req = { method?: string; body?: unknown; query?: { id?: string } }
+type Req = { method?: string; body?: unknown; query?: { id?: string }; headers?: Record<string, string | string[] | undefined> }
 type Res = { status: (code: number) => Res; json: (body: unknown) => void; setHeader: (name: string, value: string) => void }
 
 export default async function handler(req: Req, res: Res) {
@@ -10,6 +11,7 @@ export default async function handler(req: Req, res: Res) {
     res.status(204).json({})
     return
   }
+  if (!requireAccess(req, res)) return
   try {
     if (req.method === 'GET') {
       if (req.query?.id) {

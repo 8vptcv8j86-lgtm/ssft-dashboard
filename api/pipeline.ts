@@ -1,3 +1,4 @@
+import { requireAccess } from '../lib/access.js'
 import { checkRateLimit, redactPii } from '../lib/guardrails.js'
 import { getIp, parseBody } from '../lib/http.js'
 import { runReviewPipeline } from '../lib/pipeline.js'
@@ -15,6 +16,7 @@ export default async function handler(req: Req, res: Res) {
     res.status(405).json({ error: 'POST a document or manifest to /api/pipeline.' })
     return
   }
+  if (!requireAccess(req, res)) return
   const rate = checkRateLimit(getIp(req), 'pipeline', { limit: 30 })
   if (!rate.allowed) {
     res.status(429).json({ error: 'Rate limit exceeded. Please wait a minute and try again.' })
