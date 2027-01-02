@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/build-list-snapshot.mjs && vite build",
     "preview": "vite preview",
     "test": "SSFT_STORE=memory tsx --test tests/*.test.ts",
     "timed-review": "node scripts/timed-review.mjs"

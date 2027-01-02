@@ -1,4 +1,5 @@
 import { accessAllowed } from '../../lib/access.js'
+import { refreshListSnapshot } from '../../lib/lists.js'
 import { runWatch } from '../../lib/watch.js'
 
 function headersOf(req: Request) {
@@ -27,8 +28,10 @@ export default async (req: Request) => {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     })
   }
+  // Refresh the stored list snapshot first so cold starts read current lists from Netlify Blobs.
+  const snapshot = await refreshListSnapshot().catch((error: unknown) => ({ error: error instanceof Error ? error.message : 'refresh failed' }))
   const result = await runWatch({ trigger: 'schedule' })
-  return new Response(JSON.stringify({ ok: true, changed: result.changed, screened: result.rescreen?.screened ?? 0 }), {
+  return new Response(JSON.stringify({ ok: true, changed: result.changed, screened: result.rescreen?.screened ?? 0, snapshot }), {
     headers: { 'Content-Type': 'application/json' },
   })
 }

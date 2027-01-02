@@ -6,15 +6,13 @@ import ScreenPanel from './ScreenPanel'
 import VesselMap from './VesselMap'
 import type { ListSourceInfo, ReviewStatus, ScreeningReport } from '../lib/types'
 
-type TabId = 'dashboard' | 'review' | 'agent' | 'manifests' | 'vessels' | 'analytics' | 'settings'
+type TabId = 'dashboard' | 'review' | 'agent' | 'manifests' | 'settings'
 
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '⌂' },
   { id: 'review', label: 'Review', icon: '☰' },
   { id: 'agent', label: 'Agent', icon: '✦' },
   { id: 'manifests', label: 'Manifests', icon: '▤' },
-  { id: 'vessels', label: 'Vessels', icon: '⛴' },
-  { id: 'analytics', label: 'Analytics', icon: '◔' },
   { id: 'settings', label: 'Settings', icon: '⚙' },
 ]
 
@@ -37,13 +35,6 @@ const SAMPLE_LINES = [
 
 const MONTHS = ['Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-const VESSELS = [
-  { name: 'MV Harbor Lantern', flag: 'Panama', route: 'USMIA to USSTX', note: 'Miami to St. Croix is outside the Jones Act under 46 U.S.C. 55101(b).' },
-  { name: 'MV Sample Star', flag: 'Liberia', route: 'USJAX to USSJU', note: 'Not coastwise-qualified. Mainland to Puerto Rico needs review under 46 U.S.C. 55102.' },
-  { name: 'MV Mainland Demo', flag: 'Marshall Islands', route: 'USMIA to USSAV', note: 'Not coastwise-qualified. Mainland to mainland needs review under 46 U.S.C. 55102.' },
-  { name: 'MV Island Trader', flag: 'United States', route: 'USSTX local', note: 'Sample U.S.-flag vessel. Coastwise qualification still has to be confirmed for 55102 routes.' },
-]
-
 const CONTACTS = [
   { segment: 'Independent customs brokers', place: 'Christiansted and Frederiksted', role: 'Operations manager' },
   { segment: 'Small freight forwarders', place: 'St. Croix and Puerto Rico lanes', role: 'Compliance lead' },
@@ -52,7 +43,7 @@ const CONTACTS = [
 
 function Pill({ status }: { status: ReviewStatus | string }) {
   const cls =
-    status === 'Clear' || status === 'CLEAR' || status === 'CLEAR_TO_LOAD' || status === 'Clear to load' || status === 'Approved'
+    status === 'Clear' || status === 'CLEAR' || status === 'No list match found'
       ? 'pill pill-clear'
       : status === 'Blocked' || status === 'BLOCKED'
         ? 'pill pill-block'
@@ -100,8 +91,6 @@ function NavIcon({ id }: { id: TabId }) {
   if (id === 'review') return <svg {...props}><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></svg>
   if (id === 'agent') return <svg {...props}><path d="M12 3l2.2 5.3L20 10.5l-5.8 2.2L12 18l-2.2-5.3L4 10.5l5.8-2.2L12 3z" /></svg>
   if (id === 'manifests') return <svg {...props}><circle cx="9" cy="8" r="3" /><path d="M3 19a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 19a5 5 0 0 1 5-4" /></svg>
-  if (id === 'vessels') return <svg {...props}><path d="M12 5v14M5 12h14" /></svg>
-  if (id === 'analytics') return <svg {...props}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>
   return <svg {...props}><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
 }
 
@@ -212,7 +201,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
     setAlertsOpen(false)
   }
 
-  const gated = tab === 'review' || tab === 'vessels' || tab === 'analytics' || tab === 'settings'
+  const gated = tab === 'review' || tab === 'settings'
   const submitAccess = async () => {
     setAccessBusy(true)
     setAccessError('')
@@ -340,10 +329,10 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
   const featured = liveReport ? liveReport.manifest.vesselName : 'MV Harbor Lantern'
   const featuredRoute = liveReport ? `${liveReport.manifest.originPort} to ${liveReport.manifest.destinationPort}` : 'USMIA to USSTX'
   const featuredStatus: ReviewStatus = liveReport ? liveReport.overall : 'Clear'
-  const trackerStatus = featuredStatus === 'Clear' ? 'CLEAR_TO_LOAD' : featuredStatus
+  const trackerStatus = featuredStatus === 'Clear' ? 'No list match found' : featuredStatus
   const riskScore = featuredStatus === 'Clear' ? 0 : featuredStatus === 'Needs review' ? 42 : 95
   const latestManifest = liveReport ? `${liveReport.manifest.shipper} -> ${liveReport.manifest.consignee}` : 'SAMPLE-MNF-012'
-  const latestStatus = featuredStatus === 'Clear' ? 'Approved' : featuredStatus
+  const latestStatus = featuredStatus === 'Clear' ? 'No list match found' : featuredStatus
   const lastScreen = liveReport
     ? `${liveReport.checkedAt.slice(11, 16)} UTC${lastMs != null ? ` (${(lastMs / 1000).toFixed(1)}s)` : ''}`
     : '12/30 SAMPLE'
@@ -490,15 +479,15 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
                 <h2>Loading official lists</h2>
                 <div className="skeleton" />
                 <div className="skeleton" style={{ width: '70%' }} />
-                <p className="muted">Pre-warming OFAC and Trade.gov files. First load can take about 10 seconds.</p>
+                <p className="muted">Checking OFAC and Trade.gov screening lists.</p>
               </div>
             )}
 
             <section className="phone-dash stack">
               <div className="phone-pills">
-                <div className="phone-pill"><PillIcon kind="vessels" /><span>Active Vessels</span><b>{VESSELS.length}</b></div>
+                <div className="phone-pill"><PillIcon kind="vessels" /><span>Checks run</span><b>{counts.total}</b></div>
                 <div className="phone-pill"><PillIcon kind="queue" /><span>Vetting Queue</span><b>{counts.review}</b></div>
-                <div className="phone-pill"><PillIcon kind="alerts" /><span>Alerts</span><b>{counts.blocked}</b></div>
+                <div className="phone-pill"><PillIcon kind="alerts" /><span>Alerts</span><b>{alertsList.length}</b></div>
               </div>
               <div className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
@@ -527,8 +516,8 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
             <section className="dash-grid desktop-only">
               <div className="stack">
                 <div className="card">
-                  <h2>System Status</h2>
-                  <p className="status-word"><span className="dot" />{listsLoading ? 'LOADING' : lists.every((item) => item.ok) ? 'ACTIVE' : 'LIST ISSUE'}</p>
+                  <h2>Demo status</h2>
+                  <p className="status-word"><span className="dot" />{listsLoading ? 'Loading lists' : lists.length > 0 && lists.every((item) => item.ok) ? 'Lists loaded' : 'List issue'}</p>
                   <p className="muted">
                     {listsLoading
                       ? 'Downloading official screening files.'
@@ -562,11 +551,11 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
                   <div className="card-head">
                     <h2>Regional Alerts</h2>
                     <button className="alert-link" type="button" onClick={() => selectTab('manifests')}>
-                      {counts.blocked} Critical
+                      {alertsList.length} {alertsList.length === 1 ? 'Alert' : 'Alerts'}
                     </button>
                   </div>
-                  <p className="alert-number">{counts.blocked} <span>Critical</span></p>
-                  <p className="muted">{counts.review} need review in the current {live ? 'live' : 'sample'} set.</p>
+                  <p className="alert-number">{alertsList.length} <span>{alertsList.length === 1 ? 'Alert' : 'Alerts'}</span></p>
+                  <p className="muted">{alertsList.length === 0 ? 'No flagged alerts' : 'Flagged checks and watch alerts'} in the current {live ? 'live' : 'sample'} set.</p>
                 </div>
               </div>
 
@@ -756,48 +745,6 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
           </>
         )}
 
-        {tab === 'vessels' && authed && (
-          <>
-            <div className="page-head">
-              <h1>Vessels</h1>
-              <span className="tag tag-sample">Sample</span>
-            </div>
-            <div className="stack">
-              {VESSELS.map((vessel) => (
-                <div key={vessel.name} className="card">
-                  <strong>{vessel.name}</strong>
-                  <p className="muted">Flag: {vessel.flag} · {vessel.route}</p>
-                  <p className="muted">{vessel.note}</p>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {tab === 'analytics' && authed && (
-          <>
-            <div className="page-head">
-              <h1>Analytics</h1>
-              <SourceTag live={live} />
-            </div>
-            <div className="stack">
-              <div className="card">
-                <h2>Session mix</h2>
-                <div className="stat-row">
-                  <div className="stat"><span className="muted">Clear</span><strong>{counts.clear}</strong></div>
-                  <div className="stat"><span className="muted">Review</span><strong>{counts.review}</strong></div>
-                  <div className="stat"><span className="muted">Blocked</span><strong>{counts.blocked}</strong></div>
-                </div>
-              </div>
-              <div className="card">
-                <h2>Clear rate</h2>
-                <p className="status-word">{counts.clearRate}%</p>
-                <div className="bar"><span style={{ width: `${counts.clearRate}%` }} /></div>
-              </div>
-            </div>
-          </>
-        )}
-
         {tab === 'settings' && authed && (
           <>
             <div className="page-head">
@@ -820,7 +767,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
                     <li key={source.id}>{source.name} — as of {source.asOf || 'unavailable'}</li>
                   ))}
                 </ul>
-                <p className="muted">Dashboard widgets use fictional sample manifests. Live screening uses official OFAC and Trade.gov lists. Prospect rows are target segments, not signed customers.</p>
+                <p className="muted">Dashboard widgets use fictional sample manifests. Live screening uses official OFAC and Trade.gov lists.</p>
                 <p className="muted">This is screening support, not customs clearance or legal advice.</p>
               </div>
               <div className="card">
@@ -872,7 +819,6 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
             <h2>Contacts</h2>
             <p><strong>South Shore FinTech</strong></p>
             <p className="muted">St. Croix, U.S. Virgin Islands. Christiansted operations desk.</p>
-            <p className="muted">Prospect rows are target segments, not signed customers.</p>
             {CONTACTS.map((row) => (
               <p key={row.segment} className="muted">{row.segment} · {row.place} · {row.role}</p>
             ))}

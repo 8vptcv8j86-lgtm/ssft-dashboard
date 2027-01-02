@@ -16,7 +16,8 @@ describe('real manifest fixtures', () => {
     const source = await readFile(new URL('../lib/llm.js', import.meta.url), 'utf8')
     const vision = source.slice(source.indexOf('async function completeVisionText'))
     assert.equal(/timeout\s*:/.test(vision), false)
-    assert.match(vision, /22000/)
+    assert.match(vision, /visionTimeoutMs\(\)/)
+    assert.match(source, /: 12000/)
   })
 
   it('does not invent parties from a black unreadable scan', async () => {

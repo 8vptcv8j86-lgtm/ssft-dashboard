@@ -6,6 +6,7 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
   external_node_modules = ["@napi-rs/canvas"]
+  included_files = ["data/lists-snapshot.json.gz", "data/lists-snapshot.json.gz.b64"]
 
 [functions.watch-schedule]
   schedule = "0 10 * * *"

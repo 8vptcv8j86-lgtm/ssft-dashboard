@@ -93,11 +93,6 @@ export default function ReviewPanel() {
   const [reason, setReason] = useState('')
   const [watch, setWatch] = useState<WatchState | null>(null)
   const [auditJson, setAuditJson] = useState('')
-  const [timerRunning, setTimerRunning] = useState(false)
-  const [timerStartedAt, setTimerStartedAt] = useState<number | null>(null)
-  const [elapsedMs, setElapsedMs] = useState(0)
-  const [reportTimes, setReportTimes] = useState<Record<string, number>>({})
-  const reportOpenedAt = useMemo(() => Date.now(), [selectedId])
 
   const selected = useMemo(() => queue.find((item) => item.id === selectedId) || queue[0] || null, [queue, selectedId])
 
@@ -116,20 +111,6 @@ export default function ReviewPanel() {
     void refresh().catch(() => {})
   }, [])
 
-  useEffect(() => {
-    if (!timerRunning || timerStartedAt == null) return
-    const id = window.setInterval(() => setElapsedMs(Date.now() - timerStartedAt), 250)
-    return () => window.clearInterval(id)
-  }, [timerRunning, timerStartedAt])
-
-  useEffect(() => {
-    return () => {
-      if (!selectedId) return
-      const spent = Date.now() - reportOpenedAt
-      setReportTimes((prev) => ({ ...prev, [selectedId]: (prev[selectedId] || 0) + spent }))
-    }
-  }, [selectedId, reportOpenedAt])
-
   const parseStakes = () =>
     ownershipText
       .split(/\n/)
@@ -140,30 +121,57 @@ export default function ReviewPanel() {
       })
       .filter(Boolean)
 
+  const [progress, setProgress] = useState('')
+
   const runPipeline = async (payload: Record<string, unknown>) => {
     setBusy(true)
     setError('')
+    setProgress('Reading the document and screening it against the official lists…')
     try {
-      const response = await fetch('/api/pipeline', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...payload,
-          vesselOwner: owner,
-          vesselManager: manager,
-          ownershipStakes: parseStakes(),
-        }),
+      const requestBody = JSON.stringify({
+        ...payload,
+        vesselOwner: owner,
+        vesselManager: manager,
+        ownershipStakes: parseStakes(),
       })
-      const body = await response.json()
+      let response: Response | null = null
+      let body: { id?: string; error?: string } = {}
+      // A cold start or a slow scan can hit the server time limit. Retry once, then say so plainly.
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        const controller = new AbortController()
+        const timer = window.setTimeout(() => controller.abort(), 28000)
+        try {
+          response = await fetch('/api/pipeline', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: requestBody,
+            signal: controller.signal,
+          })
+          body = await response.json().catch(() => ({}))
+        } catch {
+          response = null
+          body = {}
+        } finally {
+          window.clearTimeout(timer)
+        }
+        const timedOut = !response || response.status === 502 || response.status === 504 || response.status === 408
+        if (!timedOut || attempt === 2) break
+        setProgress('The review took longer than expected. Trying once more…')
+      }
+      if (!response) throw new Error('The review did not finish in time. Try again, or paste the document text instead of uploading a scan.')
+      if (response.status === 502 || response.status === 504 || response.status === 408) {
+        throw new Error('The review did not finish in time, even after a retry. Try again, or paste the document text instead of uploading a scan.')
+      }
       if (!response.ok) throw new Error(body.error || 'Review pipeline failed.')
       await refresh()
-      setSelectedId(body.id)
+      setSelectedId(body.id || '')
       setCorrections({})
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Review pipeline failed.')
     } finally {
       setBusy(false)
+      setProgress('')
     }
   }
 
@@ -181,7 +189,7 @@ export default function ReviewPanel() {
       const body = await response.json()
       if (!response.ok) throw new Error(body.error || 'Sign-off failed.')
       await refresh()
-      setSelectedId(body.id)
+      setSelectedId(body.id || '')
       setCorrections({})
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-off failed.')
@@ -211,45 +219,6 @@ export default function ReviewPanel() {
         <p className="guardrail-notice" style={{ marginTop: 8 }}>
           Screening support, not legal advice. This queue does not clear a shipment, give a customs determination, or replace a person&apos;s decision.
         </p>
-      </div>
-
-      <div className="card stack">
-        <div className="card-head">
-          <h2>10-manifest review timer</h2>
-          <span className="tag tag-sample">{timerRunning ? 'Running' : 'Stopped'}</span>
-        </div>
-        <p className="muted">Start the timer, open each queued report, sign off, then stop. Elapsed time and time spent on the open report are shown here.</p>
-        <p><strong>Elapsed:</strong> {(elapsedMs / 1000).toFixed(1)}s</p>
-        {selected && <p className="muted">Current report so far: {(((reportTimes[selected.id] || 0) + (Date.now() - reportOpenedAt)) / 1000).toFixed(1)}s</p>}
-        <div className="download-row">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              setTimerStartedAt(Date.now() - elapsedMs)
-              setTimerRunning(true)
-            }}
-          >
-            Start timer
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              if (timerStartedAt != null) setElapsedMs(Date.now() - timerStartedAt)
-              setTimerRunning(false)
-            }}
-          >
-            Stop timer
-          </button>
-        </div>
-        {Object.keys(reportTimes).length > 0 && (
-          <ul className="muted">
-            {Object.entries(reportTimes).map(([id, ms]) => (
-              <li key={id}>{id}: {(ms / 1000).toFixed(1)}s</li>
-            ))}
-          </ul>
-        )}
       </div>
 
       <div className="card stack">
@@ -297,11 +266,12 @@ export default function ReviewPanel() {
           />
         </label>
         <p className="muted">
-          Coverage: missing owner, manager, or ownership percentages do not by themselves turn a screening-clean shipment into Needs review. Free ownership suggestions come from GLEIF LEI Level 2 parents (CC0), OFAC/Trade.gov remarks, and optional UK Companies House PSC data if COMPANIES_HOUSE_API_KEY is set. Those sources often lack exact percentages, so reviewer-entered stakes still decide the 50% rule. IMO numbers are checked against OFAC/Trade.gov and the free Sanctioned Vessels compilation. There is no live commercial ship registry lookup.
+          Coverage: missing owner, manager, or ownership percentages do not by themselves turn a screening-clean shipment into Needs review. Free ownership suggestions come from GLEIF LEI Level 2 parents (CC0), OFAC/Trade.gov remarks, and optional UK Companies House PSC data when that source is configured. Those sources often lack exact percentages, so reviewer-entered stakes still decide the 50% rule. IMO numbers are checked against OFAC/Trade.gov and the free Sanctioned Vessels compilation. There is no live commercial ship registry lookup.
         </p>
         <button type="button" className="btn" disabled={busy || !text.trim()} onClick={() => void runPipeline({ text, filename: 'pasted.txt' })}>
           {busy ? 'Running intake, screening, investigator, and vessel checks…' : 'Run review pipeline'}
         </button>
+        {busy && progress && <p className="muted" role="status" aria-live="polite">{progress}</p>}
         {error && <p style={{ color: '#b91c1c', margin: 0 }}>{error}</p>}
       </div>
 

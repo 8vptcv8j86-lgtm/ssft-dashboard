@@ -6,3 +6,4 @@ dist/
 .data/
 .netlify/
 
+data/lists-snapshot.json.gz
