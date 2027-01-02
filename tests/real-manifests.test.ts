@@ -247,7 +247,7 @@ describe('real manifest fixtures', () => {
       destinationPort: 'Kingston',
       imo: '',
     })
-    assert.equal(report.lines.find((line) => /completeness/i.test(line.check))?.status, 'Clear')
+    assert.equal(report.lines.find((line) => /completeness/i.test(line.check))?.status, 'Not checked')
     assert.equal(report.lines.find((line) => /Notify/i.test(line.check))?.status, 'Clear')
   })
 

@@ -301,6 +301,7 @@ describe('ClearManifest Agent screening accuracy on reference names', () => {
         originPort: 'USMIA',
         destinationPort: 'USSTX',
         vesselFlag: 'Panama',
+        vesselOwner: 'Sample Harbor Holdings',
         coastwiseQualified: 'unknown',
       }),
       ip: '10.0.1.4',

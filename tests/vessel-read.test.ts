@@ -49,10 +49,12 @@ describe('vessel name sanity and false clears', () => {
     const report = await screenManifest({
       ...cleanParties,
       vesselName: 'MV Harbor Lantern',
+      imo: '9345673',
+      vesselOwner: 'Sample Harbor Holdings',
     })
     assert.equal(report.overall, 'Clear')
     assert.match(report.reason || '', /Vessel was read and the parties screened clean/)
     assert.match(report.reason || '', /Checks not run/)
-    assert.match(report.reason || '', /vessel owner/)
+    assert.match(report.reason || '', /vessel manager/)
   })
 })

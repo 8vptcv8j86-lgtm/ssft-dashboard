@@ -100,6 +100,7 @@ describe('owner access lock', () => {
         consignee: 'Island Delivery Services',
         originPort: 'USMIA',
         destinationPort: 'USSTX',
+        vesselOwner: 'Sample Harbor Holdings',
       },
     })
     assert.equal(sample.status, 200)

@@ -160,7 +160,8 @@ describe('screening against the official lists', { skip: !live || live.lists.som
     const report = await screenManifest({ ...base, consignee: 'Island Delivery Services' })
     assert.equal(line(report, 'Consignee').status, 'Clear')
     assert.equal(line(report, 'Jones Act').status, 'Clear')
-    assert.equal(report.overall, 'Clear')
+    // No vessel owner on this manifest, so the owner check did not happen and the report cannot be Clear.
+    assert.equal(report.overall, 'Needs review')
   })
 
   it('flags IMO 0000000 as invalid', async () => {
@@ -196,7 +197,8 @@ describe('screening against the official lists', { skip: !live || live.lists.som
   })
 
   it('keeps the three built-in samples Blocked, Needs review, and Clear', async () => {
-    const expected: Record<string, string> = { blocked: 'Blocked', 'near-name': 'Needs review', clean: 'Clear' }
+    // The clean sample has no vessel owner, so under the missing-data rule it is Needs review, not Clear.
+    const expected: Record<string, string> = { blocked: 'Blocked', 'near-name': 'Needs review', clean: 'Needs review' }
     for (const sample of SAMPLE_MANIFESTS) {
       const report = await screenManifest(sample.manifest)
       assert.equal(report.overall, expected[sample.id], sample.id)
