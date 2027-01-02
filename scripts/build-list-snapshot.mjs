@@ -1,12 +1,14 @@
 // Builds data/lists-snapshot.json.gz from the official lists.
 // If a download fails, the committed snapshot is kept so a build never ships partial lists.
-import { writeFile, readFile } from 'node:fs/promises'
+import { mkdir, writeFile, readFile } from 'node:fs/promises'
 import { getLists, encodeSnapshot } from '../lib/lists.js'
 
 const target = new URL('../data/lists-snapshot.json.gz', import.meta.url)
 const committed = new URL('../data/lists-snapshot.json.gz.b64', import.meta.url)
 process.env.SSFT_LISTS_SNAPSHOT = 'off'
 process.env.SSFT_LISTS_BLOBS = 'off'
+
+await mkdir(new URL('../data/', import.meta.url), { recursive: true })
 
 let existing = null
 try {
@@ -30,8 +32,8 @@ try {
   }
 } catch (error) {
   if (!existing) {
-    console.error('List snapshot: no committed snapshot and download failed:', error instanceof Error ? error.message : error)
-    process.exitCode = 1
+    // Do not fail the build. The functions download the official lists in parallel when no snapshot is bundled.
+    console.error('List snapshot: no committed snapshot and download failed; functions will download lists at runtime:', error instanceof Error ? error.message : error)
   } else {
     console.log('List snapshot: kept committed snapshot; download failed.')
   }
