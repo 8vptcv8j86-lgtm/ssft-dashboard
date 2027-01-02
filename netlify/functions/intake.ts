@@ -1,4 +1,4 @@
-import handler from '../../api/intake'
+import handler from '../../server/api/intake'
 import { wrap } from './_adapter'
 
 export default wrap(handler)

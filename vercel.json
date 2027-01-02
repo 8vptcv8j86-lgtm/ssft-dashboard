@@ -3,8 +3,9 @@
     "deploymentEnabled": false
   },
   "functions": {
-    "api/*.ts": {
-      "maxDuration": 60
+    "api/[...path].ts": {
+      "maxDuration": 60,
+      "includeFiles": "data/**"
     }
   },
   "crons": [
@@ -14,7 +15,13 @@
     }
   ],
   "rewrites": [
-    { "source": "/privacy", "destination": "/index.html" },
-    { "source": "/terms", "destination": "/index.html" }
+    {
+      "source": "/privacy",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/index.html"
+    }
   ]
 }
