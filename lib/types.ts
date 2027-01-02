@@ -1,4 +1,4 @@
-export type ReviewStatus = 'Clear' | 'Needs review' | 'Blocked'
+export type ReviewStatus = 'Clear' | 'Needs review' | 'Blocked' | 'Not checked'
 
 export type ManifestInput = {
   vesselName: string
@@ -48,6 +48,7 @@ export type ListSourceInfo = {
 export type ScreeningReport = {
   manifest: ManifestInput
   overall: ReviewStatus
+  reason?: string
   checkedAt: string
   lists: ListSourceInfo[]
   lines: ScreeningLine[]

@@ -1,3 +1,4 @@
+import { requireAccess } from '../lib/access.js'
 import { checkRateLimit, redactPii } from '../lib/guardrails.js'
 import { getIp, parseBody } from '../lib/http.js'
 import { intakeDocument } from '../lib/intake.js'
@@ -15,6 +16,7 @@ export default async function handler(req: Req, res: Res) {
     res.status(405).json({ error: 'POST a file or text to /api/intake.' })
     return
   }
+  if (!requireAccess(req, res)) return
   const rate = checkRateLimit(getIp(req), 'intake')
   if (!rate.allowed) {
     res.status(429).json({ error: 'Rate limit exceeded. Please wait a minute and try again.' })

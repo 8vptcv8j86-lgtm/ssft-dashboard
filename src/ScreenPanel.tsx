@@ -39,7 +39,7 @@ const PARTY_CONTACT_GROUPS: {
 
 function Pill({ status }: { status: ReviewStatus | string }) {
   const cls =
-    status === 'Clear' ? 'pill pill-clear' : status === 'Blocked' ? 'pill pill-block' : 'pill pill-review'
+    status === 'Clear' ? 'pill pill-clear' : status === 'Blocked' ? 'pill pill-block' : status === 'Not checked' ? 'pill pill-muted' : 'pill pill-review'
   return <span className={cls}>{status}</span>
 }
 
@@ -263,6 +263,7 @@ export default function ScreenPanel({
             </div>
             <Pill status={report.overall} />
           </div>
+          {report.reason && <p className="muted">{report.reason}</p>}
           {report.lines.map((line, index) => (
             <article key={`${line.check}-${line.flag}-${index}`} className="card">
               <div className="line-head">

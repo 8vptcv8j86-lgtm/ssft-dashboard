@@ -39,6 +39,7 @@ type QueueItem = {
   }
   report?: { html: string; markdown: string }
   signOff?: { reviewerName: string; decision: string; reason: string; signedAt: string }
+  reason?: string
 }
 
 type WatchState = {
@@ -49,7 +50,7 @@ type WatchState = {
 
 function Pill({ status }: { status: ReviewStatus | string }) {
   const cls =
-    status === 'Clear' ? 'pill pill-clear' : status === 'Blocked' ? 'pill pill-block' : 'pill pill-review'
+    status === 'Clear' ? 'pill pill-clear' : status === 'Blocked' ? 'pill pill-block' : status === 'Not checked' ? 'pill pill-muted' : 'pill pill-review'
   return <span className={cls}>{status}</span>
 }
 
@@ -101,7 +102,10 @@ export default function ReviewPanel() {
   const selected = useMemo(() => queue.find((item) => item.id === selectedId) || queue[0] || null, [queue, selectedId])
 
   const refresh = async () => {
-    const [queueRes, watchRes] = await Promise.all([fetch('/api/queue'), fetch('/api/watch')])
+    const [queueRes, watchRes] = await Promise.all([
+      fetch('/api/queue', { credentials: 'include' }),
+      fetch('/api/watch', { credentials: 'include' }),
+    ])
     const queueBody = await queueRes.json()
     const watchBody = await watchRes.json()
     setQueue(queueBody.items || [])
@@ -142,6 +146,7 @@ export default function ReviewPanel() {
     try {
       const response = await fetch('/api/pipeline', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...payload,
@@ -169,6 +174,7 @@ export default function ReviewPanel() {
     try {
       const response = await fetch('/api/queue', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: selected.id, reviewerName, decision, reason }),
       })
@@ -185,7 +191,7 @@ export default function ReviewPanel() {
   }
 
   const loadAudit = async (id: string) => {
-    const response = await fetch('/api/audit?id=' + encodeURIComponent(id))
+    const response = await fetch('/api/audit?id=' + encodeURIComponent(id), { credentials: 'include' })
     const body = await response.json()
     if (!response.ok) throw new Error(body.error || 'Could not load audit record.')
     setAuditJson(JSON.stringify(body, null, 2))
@@ -342,6 +348,7 @@ export default function ReviewPanel() {
               </div>
               {selected.overall && <Pill status={selected.overall} />}
             </div>
+            {selected.reason && <p className="muted">{selected.reason}</p>}
             {selected.error && <p>{selected.error}</p>}
             {selected.intake?.warnings?.length ? (
               <div className="guardrail-notice">{selected.intake.warnings.join(' ')}</div>
@@ -520,7 +527,7 @@ export default function ReviewPanel() {
             onClick={async () => {
               setBusy(true)
               try {
-                const response = await fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forceRescreen: true }) })
+                const response = await fetch('/api/watch', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ forceRescreen: true }) })
                 const body = await response.json().catch(() => ({}))
                 if (!response.ok) throw new Error(body.error || 'Watch run failed.')
                 await refresh()

@@ -11,6 +11,36 @@
   schedule = "0 10 * * *"
 
 [[redirects]]
+  from = "/api/auth/enroll-window"
+  to = "/.netlify/functions/auth-enroll-window"
+  status = 200
+
+[[redirects]]
+  from = "/api/auth/register-options"
+  to = "/.netlify/functions/auth-register-options"
+  status = 200
+
+[[redirects]]
+  from = "/api/auth/register-verify"
+  to = "/.netlify/functions/auth-register-verify"
+  status = 200
+
+[[redirects]]
+  from = "/api/auth/login-options"
+  to = "/.netlify/functions/auth-login-options"
+  status = 200
+
+[[redirects]]
+  from = "/api/auth/login-verify"
+  to = "/.netlify/functions/auth-login-verify"
+  status = 200
+
+[[redirects]]
+  from = "/api/auth/passkey-status"
+  to = "/.netlify/functions/auth-passkey-status"
+  status = 200
+
+[[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"
   status = 200

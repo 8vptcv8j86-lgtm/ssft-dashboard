@@ -1,8 +1,9 @@
+import { requireAccess } from '../lib/access.js'
 import { emailConfigured } from '../lib/email.js'
 import { acknowledgeAlert, listAlerts, loadWatchState, runWatch } from '../lib/watch.js'
 import { parseBody } from '../lib/http.js'
 
-type Req = { method?: string; body?: unknown; query?: { run?: string } }
+type Req = { method?: string; body?: unknown; query?: { run?: string }; headers?: Record<string, string | string[] | undefined> }
 type Res = { status: (code: number) => Res; json: (body: unknown) => void; setHeader: (name: string, value: string) => void }
 
 export default async function handler(req: Req, res: Res) {
@@ -11,6 +12,7 @@ export default async function handler(req: Req, res: Res) {
     res.status(204).json({})
     return
   }
+  if (!requireAccess(req, res)) return
   try {
     if (req.method === 'GET') {
       res.status(200).json({

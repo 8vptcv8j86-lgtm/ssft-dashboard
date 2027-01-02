@@ -1,3 +1,4 @@
+import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import AgentPanel from './AgentPanel'
 import ReviewPanel from './ReviewPanel'
@@ -55,7 +56,9 @@ function Pill({ status }: { status: ReviewStatus | string }) {
       ? 'pill pill-clear'
       : status === 'Blocked' || status === 'BLOCKED'
         ? 'pill pill-block'
-        : 'pill pill-review'
+        : status === 'Not checked'
+          ? 'pill pill-muted'
+          : 'pill pill-review'
   return <span className={cls}>{status}</span>
 }
 
@@ -108,10 +111,15 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
   const [listsLoading, setListsLoading] = useState(true)
   const [liveReport, setLiveReport] = useState<ScreeningReport | null>(null)
   const [lastMs, setLastMs] = useState<number | null>(null)
-  const [offerNote, setOfferNote] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [alertsOpen, setAlertsOpen] = useState(false)
   const [watchAlerts, setWatchAlerts] = useState<{ title: string; detail: string; status: ReviewStatus | string; time: string }[]>([])
+  const [authed, setAuthed] = useState(false)
+  const [accessCode, setAccessCode] = useState('')
+  const [accessError, setAccessError] = useState('')
+  const [accessBusy, setAccessBusy] = useState(false)
+  const [showAccessCode, setShowAccessCode] = useState(false)
+  const [passkeyNote, setPasskeyNote] = useState('')
 
   const menuBtnRef = useRef<HTMLButtonElement | null>(null)
   const firstMenuItemRef = useRef<HTMLButtonElement | null>(null)
@@ -129,7 +137,23 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
       .finally(() => {
         if (active) setListsLoading(false)
       })
-    fetch('/api/watch')
+    fetch('/api/session', { credentials: 'include' })
+      .then((res) => {
+        if (active) setAuthed(res.ok)
+      })
+      .catch(() => {
+        if (active) setAuthed(false)
+      })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!authed) {
+      setWatchAlerts([])
+      return
+    }
+    let active = true
+    fetch('/api/watch', { credentials: 'include' })
       .then((res) => res.json())
       .then((body: { alerts?: { createdAt: string; reason: string; vessel?: string; acknowledged?: boolean; overall?: string }[] }) => {
         if (!active) return
@@ -146,7 +170,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
       })
       .catch(() => {})
     return () => { active = false }
-  }, [])
+  }, [authed])
 
   useEffect(() => {
     if (menuOpen) {
@@ -186,6 +210,82 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
     setTab(next)
     setMenuOpen(false)
     setAlertsOpen(false)
+  }
+
+  const gated = tab === 'review' || tab === 'vessels' || tab === 'analytics' || tab === 'settings'
+  const submitAccess = async () => {
+    setAccessBusy(true)
+    setAccessError('')
+    try {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: accessCode }),
+      })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(body.error || 'Access code required.')
+      setAuthed(true)
+      setAccessCode('')
+    } catch (error) {
+      setAuthed(false)
+      setAccessError(error instanceof Error ? error.message : 'Access code required.')
+    } finally {
+      setAccessBusy(false)
+    }
+  }
+  const signOut = async () => {
+    await fetch('/api/logout', { method: 'POST', credentials: 'include' }).catch(() => {})
+    setAuthed(false)
+    setShowAccessCode(false)
+    setAccessCode('')
+    setAccessError('')
+    setTab('dashboard')
+  }
+  const signInWithFaceId = async () => {
+    setAccessBusy(true)
+    setAccessError('')
+    try {
+      const optionsRes = await fetch('/api/auth/login-options', { credentials: 'include' })
+      const options = await optionsRes.json().catch(() => ({}))
+      if (!optionsRes.ok) throw new Error(options.error || 'No passkey is registered yet.')
+      const credential = await startAuthentication({ optionsJSON: options })
+      const verifyRes = await fetch('/api/auth/login-verify', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential }),
+      })
+      const body = await verifyRes.json().catch(() => ({}))
+      if (!verifyRes.ok) throw new Error(body.error || 'Face ID sign-in failed.')
+      setAuthed(true)
+    } catch (error) {
+      setAuthed(false)
+      setAccessError(error instanceof Error ? error.message : 'Face ID sign-in failed.')
+    } finally {
+      setAccessBusy(false)
+    }
+  }
+  const registerPasskey = async () => {
+    setPasskeyNote('')
+    setAccessError('')
+    try {
+      const optionsRes = await fetch('/api/auth/register-options', { method: 'POST', credentials: 'include' })
+      const options = await optionsRes.json().catch(() => ({}))
+      if (!optionsRes.ok) throw new Error(options.error || 'Passkey enrollment is closed.')
+      const credential = await startRegistration({ optionsJSON: options })
+      const verifyRes = await fetch('/api/auth/register-verify', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential }),
+      })
+      const body = await verifyRes.json().catch(() => ({}))
+      if (!verifyRes.ok) throw new Error(body.error || 'Could not save the passkey.')
+      setPasskeyNote('Face ID is registered on this device.')
+    } catch (error) {
+      setAccessError(error instanceof Error ? error.message : 'Could not save the passkey.')
+    }
   }
 
   const live = Boolean(liveReport)
@@ -577,7 +677,41 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
           </>
         )}
 
-        {tab === 'review' && (
+        {gated && !authed && (
+          <div className="card stack" style={{ maxWidth: 420 }}>
+            <h1>Owner sign-in</h1>
+            <p className="muted">Stored review reports, the queue, and owner settings stay locked until the owner signs in.</p>
+            <button className="btn faceid-btn" type="button" disabled={accessBusy} onClick={() => void signInWithFaceId()}>
+              {accessBusy ? 'Waiting for Face ID…' : 'Sign in with Face ID'}
+            </button>
+            <button className="link-btn" type="button" onClick={() => setShowAccessCode((open) => !open)}>
+              Use access code
+            </button>
+            {showAccessCode && (
+              <>
+                <label className="field-label">
+                  <span>Access code</span>
+                  <input
+                    className="text-input"
+                    type="password"
+                    autoComplete="current-password"
+                    value={accessCode}
+                    onChange={(event) => setAccessCode(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') void submitAccess()
+                    }}
+                  />
+                </label>
+                <button className="btn btn-secondary" type="button" disabled={accessBusy || !accessCode.trim()} onClick={() => void submitAccess()}>
+                  Unlock with access code
+                </button>
+              </>
+            )}
+            {accessError && <p style={{ color: '#b91c1c', margin: 0 }}>{accessError}</p>}
+          </div>
+        )}
+
+        {tab === 'review' && authed && (
           <>
             <div className="page-head">
               <h1>Review queue</h1>
@@ -622,7 +756,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
           </>
         )}
 
-        {tab === 'vessels' && (
+        {tab === 'vessels' && authed && (
           <>
             <div className="page-head">
               <h1>Vessels</h1>
@@ -640,7 +774,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
           </>
         )}
 
-        {tab === 'analytics' && (
+        {tab === 'analytics' && authed && (
           <>
             <div className="page-head">
               <h1>Analytics</h1>
@@ -664,12 +798,20 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
           </>
         )}
 
-        {tab === 'settings' && (
+        {tab === 'settings' && authed && (
           <>
             <div className="page-head">
               <h1>Settings</h1>
             </div>
             <div className="stack">
+              <div className="card">
+                <h2>Owner access</h2>
+                <p className="muted">This browser stays unlocked for 90 days after Face ID or a correct access code.</p>
+                <button className="btn" type="button" onClick={() => void registerPasskey()}>Add Face ID</button>
+                {passkeyNote && <p className="muted">{passkeyNote}</p>}
+                {accessError && <p style={{ color: '#b91c1c' }}>{accessError}</p>}
+                <button className="btn btn-secondary" type="button" onClick={() => void signOut()}>Sign out</button>
+              </div>
               <div className="card">
                 <h2>List sources</h2>
                 {listsLoading && <p className="muted">Loading official list dates…</p>}
@@ -718,8 +860,13 @@ export default function Dashboard({ onNavigate }: { onNavigate: (path: string) =
             <h2>First paid offer</h2>
             <p><strong>10-manifest prepaid review — $500</strong></p>
             <p className="muted">For independent customs brokers and small freight forwarders. A person reviews 10 redacted past manifests.</p>
-            <button className="btn" type="button" onClick={() => setOfferNote(true)}>Request the 10-manifest review</button>
-            {offerNote && <p className="muted">This demo does not take payment or submit a form.</p>}
+            <a
+              className="btn"
+              style={{ marginTop: 10 }}
+              href={'mailto:namelocr6@gmail.com?subject=' + encodeURIComponent('SSFT 10-manifest review request') + '&body=' + encodeURIComponent('Name:\nCompany:\nPhone:\nRoughly how many shipments a month:\n')}
+            >
+              Request the 10-manifest review
+            </a>
           </div>
           <div className="card">
             <h2>Contacts</h2>

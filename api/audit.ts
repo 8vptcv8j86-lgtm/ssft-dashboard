@@ -1,6 +1,7 @@
+import { requireAccess } from '../lib/access.js'
 import { listAuditRecords, loadAuditRecord, verifyAuditRecord } from '../lib/audit.js'
 
-type Req = { method?: string; query?: { id?: string; format?: string } }
+type Req = { method?: string; query?: { id?: string; format?: string }; headers?: Record<string, string | string[] | undefined> }
 type Res = { status: (code: number) => Res; json: (body: unknown) => void; setHeader: (name: string, value: string) => void }
 
 export default async function handler(req: Req, res: Res) {
@@ -9,6 +10,7 @@ export default async function handler(req: Req, res: Res) {
     res.status(405).json({ error: 'GET an audit record.' })
     return
   }
+  if (!requireAccess(req, res)) return
   try {
     if (!req.query?.id) {
       res.status(200).json({ items: await listAuditRecords() })
